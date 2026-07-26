@@ -9,6 +9,14 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 from sentence_transformers import SentenceTransformer
 
+_model = None
+
+def get_model() -> SentenceTransformer:
+    global _model
+    if _model is None:
+        _model = SentenceTransformer(EMBEDDING_MODEL)
+    return _model
+
 SEED_PATH = Path(__file__).resolve().parents[2] / "data" / "seed_cache" / "nl_sql_pairs.json"
 COLLECTION_NAME = "nl_sql_cache"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
@@ -40,7 +48,7 @@ def warm_cache(client: QdrantClient = None, seed_path: Path = SEED_PATH, force: 
         if existing_count >= len(pairs):
             return existing_count  # already warmed from a previous run -- skip re-embedding
 
-    model = SentenceTransformer(EMBEDDING_MODEL)
+    model = get_model()
 
     if not client.collection_exists(COLLECTION_NAME):
         client.create_collection(

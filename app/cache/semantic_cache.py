@@ -5,14 +5,7 @@ import re
 import uuid
 from qdrant_client.models import PointStruct
 
-_model = None
-
-
-def _get_model():
-    global _model
-    if _model is None:
-        _model = SentenceTransformer(EMBEDDING_MODEL)
-    return _model
+from app.cache.cache_warmer import get_qdrant_client, COLLECTION_NAME, get_model
 
 
 def _extract_numbers(text: str) -> set:
@@ -22,7 +15,7 @@ def _extract_numbers(text: str) -> set:
 def check_cache(query: str, client=None, threshold: float = 0.92) -> dict:
     """Returns {"hit": bool, "score": float, "sql": str|None, "matched_query": str|None}"""
     client = client or get_qdrant_client()
-    vector = _get_model().encode(query).tolist()
+    vector = get_model().encode(query).tolist()
 
     response = client.query_points(
         collection_name=COLLECTION_NAME, query=vector, limit=1
@@ -61,7 +54,7 @@ def add_to_cache(nl_query: str, sql: str, client=None):
     or with other dynamically-added entries, without needing to track a counter.
     """
     client = client or get_qdrant_client()
-    vector = _get_model().encode(nl_query).tolist()
+    vector = get_model().encode(nl_query).tolist()
     point = PointStruct(
         id=str(uuid.uuid4()), vector=vector, payload={"nl": nl_query, "sql": sql}
     )
