@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import os
 import json
 from pathlib import Path
@@ -11,11 +14,18 @@ COLLECTION_NAME = "nl_sql_cache"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 
 def get_qdrant_client(location: str = "server", host: str = None, port: int = 6333) -> QdrantClient:
-    host = host or os.environ.get("QDRANT_HOST", "localhost")
+    api_key = os.environ.get("QDRANT_API_KEY")
+    cloud_url = os.environ.get("QDRANT_URL")
+
     if location == ":memory:":
         return QdrantClient(location=":memory:")
+
     if location == "server":
+        if cloud_url and api_key:
+            return QdrantClient(url=cloud_url, api_key=api_key)
+        host = host or os.environ.get("QDRANT_HOST", "localhost")
         return QdrantClient(host=host, port=port)
+
     return QdrantClient(path=location)
 
 
