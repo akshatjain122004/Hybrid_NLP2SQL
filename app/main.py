@@ -26,13 +26,6 @@ EARLY_EXIT_SOURCES = ("rejected", "unsupported", "llm_unavailable")
 
 
 class QueryService:
-    """
-    Bundles the runtime dependencies that used to live as module-level globals.
-    Instantiated once in lifespan() and stored on app.state -- no mutable module
-    state, and a second instance with fakes could be constructed for testing
-    without touching global variables.
-    """
-
     def __init__(self, router, qdrant_client, db_engine):
         self.router = router
         self.qdrant_client = qdrant_client
@@ -75,33 +68,54 @@ class QueryService:
                 "tokens": tokens}
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    overall_start = time.perf_counter()
-
+def _build_query_service_sync() -> QueryService:
+    """
+    All the heavy work -- spaCy, sentence-transformers, Qdrant cache warming, DB
+    connection -- lives here, deliberately NOT in lifespan. Runs on the first real
+    request instead, via asyncio.to_thread, so uvicorn can bind its port and pass
+    Render's health check immediately regardless of how long this takes.
+    """
     t = time.perf_counter()
     router = build_router()
-    logger.info(f"[startup] router built in {(time.perf_counter()-t)*1000:.0f}ms")
+    logger.info(f"[lazy-init] router built in {(time.perf_counter()-t)*1000:.0f}ms")
 
     t = time.perf_counter()
     qdrant_client = get_qdrant_client()
     try:
         count = warm_cache(client=qdrant_client)
-        logger.info(f"[startup] cache ready ({count} points) in {(time.perf_counter()-t)*1000:.0f}ms")
+        logger.info(f"[lazy-init] cache ready ({count} points) in {(time.perf_counter()-t)*1000:.0f}ms")
     except Exception as e:
-        logger.warning(f"[startup] cache warm failed (non-fatal): {e}")
+        logger.warning(f"[lazy-init] cache warm failed (non-fatal): {e}")
 
     t = time.perf_counter()
     db_engine = get_engine()
     ensure_log_table(db_engine)
     ensure_review_table(db_engine)
-    logger.info(f"[startup] DB engine + tables ready in {(time.perf_counter()-t)*1000:.0f}ms")
+    logger.info(f"[lazy-init] DB engine + tables ready in {(time.perf_counter()-t)*1000:.0f}ms")
 
-    app.state.query_service = QueryService(router, qdrant_client, db_engine)
-    app.state.db_engine = db_engine
-    app.state.qdrant_client = qdrant_client
+    return QueryService(router, qdrant_client, db_engine)
 
-    logger.info(f"[startup] TOTAL startup time: {(time.perf_counter()-overall_start)*1000:.0f}ms")
+
+_init_lock = asyncio.Lock()
+
+
+async def get_query_service(app: FastAPI) -> QueryService:
+    if app.state.query_service is not None:
+        return app.state.query_service
+    async with _init_lock:
+        if app.state.query_service is not None:  # re-check -- another request may have won the race
+            return app.state.query_service
+        logger.info("First request received -- building router/cache/DB connections now...")
+        service = await asyncio.to_thread(_build_query_service_sync)
+        app.state.query_service = service
+        return service
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # deliberately does nothing heavy -- see _build_query_service_sync's docstring
+    app.state.query_service = None
+    logger.info("[startup] app ready, port binding immediately -- heavy init deferred to first request")
     yield
 
 
@@ -133,8 +147,8 @@ async def query_endpoint(request: Request, body: QueryRequest):
     if not raw_query:
         raise HTTPException(status_code=400, detail="query cannot be empty")
 
-    service: QueryService = request.app.state.query_service
-    db_engine = request.app.state.db_engine
+    service = await get_query_service(request.app)  # first call pays the full init cost; every call after is instant
+    db_engine = service.db_engine
 
     logger.info(f"Received query: {raw_query!r}")
     result = await asyncio.to_thread(service.process, raw_query)
@@ -144,7 +158,6 @@ async def query_endpoint(request: Request, body: QueryRequest):
         elapsed = round((time.perf_counter() - start) * 1000, 2)
         await log_query(db_engine, nl_query=raw_query, sql_query=None, source=state["source"],
                          success=False, execution_time_ms=elapsed, error=state["error"])
-        logger.info(f"Query ended early ({state['source']}) in {elapsed}ms: {state['error']}")
         return QueryResponse(success=False, nl_query=raw_query, sql=None, source=state["source"],
                               execution_time_ms=elapsed, error=state["error"], tokens=state.get("tokens"))
 
@@ -152,7 +165,6 @@ async def query_endpoint(request: Request, body: QueryRequest):
         elapsed = round((time.perf_counter() - start) * 1000, 2)
         await log_query(db_engine, nl_query=raw_query, sql_query=result["sql"], source=result["source"],
                          success=False, execution_time_ms=elapsed, confidence=result["confidence"], error=result["error"])
-        logger.warning(f"Validation failed in {elapsed}ms: {result['error']}")
         return QueryResponse(success=False, nl_query=raw_query, sql=result["sql"], source=result["source"],
                               execution_time_ms=elapsed, confidence=result["confidence"], error=result["error"],
                               tokens=result.get("tokens"))
@@ -170,18 +182,18 @@ async def query_endpoint(request: Request, body: QueryRequest):
         flag_for_review(db_engine, nl_query=raw_query, sql_query=result["sql"],
                          intent=result["intent_for_review"], confidence=result["confidence"] or 0.0)
         if execution["success"]:
-            add_to_cache(raw_query, result["sql"], client=request.app.state.qdrant_client)
+            add_to_cache(raw_query, result["sql"], client=service.qdrant_client)
 
     total_elapsed = round((time.perf_counter() - start) * 1000, 2)
-    logger.info(f"Query complete in {total_elapsed}ms source={result['source']} rows={execution['row_count']} tokens={result.get('tokens')}")
+    logger.info(f"Query complete in {total_elapsed}ms source={result['source']} rows={execution['row_count']}")
 
     return QueryResponse(**formatted)
 
 
 @app.get("/metrics")
 async def metrics(request: Request):
-    db_engine = request.app.state.db_engine
-    with db_engine.connect() as conn:
+    service = await get_query_service(request.app)
+    with service.db_engine.connect() as conn:
         total = conn.execute(select(func.count()).select_from(query_logs)).scalar() or 0
         if total == 0:
             return {"total_queries": 0, "cache_hit_rate": None, "llm_bypass_rate": None, "avg_latency_ms": None}
@@ -204,4 +216,6 @@ async def metrics(request: Request):
 
 @app.get("/health")
 async def health():
+    # deliberately does NOT call get_query_service -- health checks must stay instant
+    # and must not trigger (or wait on) the heavy lazy initialization.
     return {"status": "ok"}
