@@ -4,7 +4,13 @@ from datetime import datetime, timedelta
 import spacy
 from dateutil.relativedelta import relativedelta
 
-nlp = spacy.load("en_core_web_sm")
+_nlp = None
+
+def _get_nlp():
+    global _nlp
+    if _nlp is None:
+        _nlp = spacy.load("en_core_web_sm")
+    return _nlp
 
 SUPERLATIVE_DESC = {"top", "highest", "most", "best", "largest", "maximum", "max"}
 SUPERLATIVE_ASC = {"bottom", "lowest", "least", "worst", "smallest", "minimum", "min"}
@@ -40,7 +46,7 @@ def extract_entities(text: str, now: datetime | None = None) -> dict:
       order_dir: "DESC"|"ASC"|None
     """
     now = now or datetime.now()
-    doc = nlp(text)          # keep original case -- NER needs it
+    doc = _get_nlp()(text)          # keep original case -- NER needs it
     lower = text.lower()
 
     entities = {
