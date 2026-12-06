@@ -3,1433 +3,690 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QueryLens — NLP to SQL Translator</title>
+  <title>QueryLens — ask the shop database in plain English</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-deep: #0a0a1a;
-      --bg-card: rgba(20, 20, 45, 0.7);
-      --bg-glass: rgba(255, 255, 255, 0.03);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(255, 255, 255, 0.15);
-      --accent: #6366f1;
-      --accent-glow: rgba(99, 102, 241, 0.4);
-      --accent-secondary: #8b5cf6;
-      --success: #10b981;
-      --success-glow: rgba(16, 185, 129, 0.3);
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --gradient-1: #6366f1;
-      --gradient-2: #8b5cf6;
-      --gradient-3: #ec4899;
+      --navy: #14212F;      /* hero band, headings */
+      --paper: #EEF1F4;     /* page */
+      --sheet: #FFFFFF;     /* input, panels, table */
+      --ink: #1B2A3A;       /* body text */
+      --muted: #5B6B7C;
+      --line: #D5DCE3;
+      --hair: #E6EBF0;
+      --teal: #0F7C79;      /* route + primary action */
+      --teal-deep: #0B6663;
+      --teal-bright: #5CC8C2; /* teal on navy */
+      --teal-soft: #DCEFEE;
+      --error: #A63D2F;
+      --error-soft: #F8E9E6;
+
+      --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, monospace;
+      --lift: 0 1px 2px rgba(20, 33, 47, 0.06), 0 8px 24px -12px rgba(20, 33, 47, 0.18);
+      --lift-high: 0 1px 2px rgba(20, 33, 47, 0.08), 0 24px 48px -16px rgba(20, 33, 47, 0.35);
     }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* reserve the scrollbar's space so the page doesn't shift sideways when results appear */
+    html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 
     body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: var(--bg-deep);
-      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--paper);
       min-height: 100vh;
-      overflow-x: hidden;
-      position: relative;
     }
 
-    /* Animated Background */
-    .bg-canvas {
-      position: fixed;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
-      z-index: 0;
-      pointer-events: none;
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+    .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.5rem; }
+
+    /* ---------- hero band ---------- */
+    .hero {
+      color: #fff;
+      background-color: var(--navy);
+      /* a faint table grid (rows and columns) under a soft teal light */
+      background-image:
+        radial-gradient(60rem 28rem at 85% -10%, rgba(92, 200, 194, 0.16), transparent 70%),
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: auto, 100% 44px, 120px 100%;
+      padding-bottom: 6.5rem;
     }
 
-    .bg-orb {
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(80px);
-      opacity: 0.15;
-      pointer-events: none;
-      z-index: 0;
-      animation: orbFloat 20s ease-in-out infinite;
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 1.5rem 0;
     }
-    .bg-orb:nth-child(1) {
-      width: 500px; height: 500px;
-      background: var(--gradient-1);
-      top: -10%; left: -10%;
-      animation-delay: 0s;
-    }
-    .bg-orb:nth-child(2) {
-      width: 400px; height: 400px;
-      background: var(--gradient-2);
-      bottom: -10%; right: -5%;
-      animation-delay: -7s;
-    }
-    .bg-orb:nth-child(3) {
-      width: 300px; height: 300px;
-      background: var(--gradient-3);
-      top: 40%; left: 60%;
-      animation-delay: -14s;
-    }
+    .brand { display: flex; align-items: center; gap: 0.625rem; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand svg { display: block; }
 
-    @keyframes orbFloat {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      25% { transform: translate(50px, -30px) scale(1.1); }
-      50% { transform: translate(-30px, 50px) scale(0.95); }
-      75% { transform: translate(20px, 20px) scale(1.05); }
+    .status {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.375rem 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      font-size: 0.875rem;
+      color: rgba(255, 255, 255, 0.78);
     }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+    .status[data-state="ok"] .status-dot { background: var(--teal-bright); box-shadow: 0 0 0 3px rgba(92, 200, 194, 0.2); }
+    .status[data-state="down"] .status-dot { background: #F08A7A; }
 
-    /* Grid Pattern Overlay */
-    .grid-overlay {
-      position: fixed;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
-      background-image: 
-        linear-gradient(rgba(99, 102, 241, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
-      background-size: 60px 60px;
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    /* Main Container */
-    .app-container {
-      position: relative;
-      z-index: 2;
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 40px 20px;
-    }
-
-    /* 3D Header */
-    .hero-section {
-      text-align: center;
-      margin-bottom: 48px;
-      perspective: 1000px;
-    }
-
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--bg-glass);
-      border: 1px solid var(--border);
-      padding: 8px 20px;
-      border-radius: 100px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--accent);
-      margin-bottom: 24px;
-      backdrop-filter: blur(10px);
-      animation: fadeInDown 0.8s ease;
-    }
-
-    .hero-badge .pulse-dot {
-      width: 8px; height: 8px;
-      background: var(--success);
-      border-radius: 50%;
-      animation: pulse 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-      50% { opacity: 0.7; transform: scale(1.2); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-    }
-
-    .hero-title {
-      font-size: 52px;
-      font-weight: 900;
-      line-height: 1.1;
-      margin-bottom: 16px;
-      animation: fadeInUp 0.8s ease 0.1s both;
-      background: linear-gradient(135deg, #fff 0%, #a5b4fc 50%, #c4b5fd 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      text-shadow: 0 0 60px rgba(99, 102, 241, 0.3);
-    }
-
-    .hero-subtitle {
-      font-size: 17px;
-      color: var(--text-secondary);
-      max-width: 500px;
-      margin: 0 auto;
-      line-height: 1.6;
-      animation: fadeInUp 0.8s ease 0.2s both;
-    }
-
-    /* 3D Cards */
-    .card-3d {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      backdrop-filter: blur(20px);
-      overflow: hidden;
-      transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.4s ease;
-      transform-style: preserve-3d;
-      position: relative;
-    }
-
-    .card-3d::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    }
-
-    .card-3d:hover {
-      transform: translateY(-4px) rotateX(2deg);
-      box-shadow: 
-        0 20px 60px rgba(0,0,0,0.4),
-        0 0 40px rgba(99, 102, 241, 0.1),
-        inset 0 1px 0 rgba(255,255,255,0.1);
-      border-color: var(--border-hover);
-    }
-
-    /* Input Section */
-    .input-section {
-      padding: 32px;
-    }
-
-    .input-label {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 16px;
-    }
-
-    .input-label .icon {
-      width: 32px; height: 32px;
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-    }
-
-    .input-area {
-      position: relative;
-    }
-
-    .nl-input {
-      width: 100%;
-      min-height: 120px;
-      padding: 20px 24px;
-      background: rgba(0,0,0,0.3);
-      border: 2px solid var(--border);
-      border-radius: 16px;
-      color: var(--text-primary);
-      font-size: 16px;
-      font-family: 'Inter', sans-serif;
-      line-height: 1.6;
-      resize: vertical;
-      outline: none;
-      transition: all 0.3s ease;
-    }
-
-    .nl-input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .nl-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-glow), 0 0 40px rgba(99, 102, 241, 0.1);
-      background: rgba(0,0,0,0.4);
-    }
-
-    .input-glow {
-      position: absolute;
-      top: -2px; left: -2px; right: -2px; bottom: -2px;
-      border-radius: 18px;
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2), var(--gradient-3));
-      opacity: 0;
-      z-index: -1;
-      transition: opacity 0.3s ease;
-      filter: blur(8px);
-    }
-
-    .nl-input:focus ~ .input-glow {
-      opacity: 0.5;
-    }
-
-    /* Action Bar */
-    .action-bar {
-      display: flex;
-      gap: 12px;
-      margin-top: 20px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
-      color: white;
-      border: none;
-      padding: 14px 32px;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
-    }
-
-    .btn-primary::after {
-      content: '';
-      position: absolute;
-      top: 0; left: -100%;
-      width: 100%; height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-      transition: left 0.5s ease;
-    }
-
-    .btn-primary:hover::after {
-      left: 100%;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 30px rgba(99, 102, 241, 0.5);
-    }
-
-    .btn-primary:active {
-      transform: translateY(0);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .select-styled {
-      padding: 12px 18px;
-      background: rgba(0,0,0,0.3);
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      color: var(--text-primary);
-      font-size: 14px;
-      font-family: 'Inter', sans-serif;
-      cursor: pointer;
-      outline: none;
-      transition: all 0.3s ease;
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 14px center;
-      padding-right: 40px;
-    }
-
-    .select-styled:focus {
-      border-color: var(--accent);
-    }
-
-    .btn-ghost {
-      background: transparent;
-      color: var(--text-secondary);
-      border: 1px solid var(--border);
-      padding: 12px 20px;
-      border-radius: 12px;
-      font-size: 14px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      margin-left: auto;
-    }
-
-    .btn-ghost:hover {
-      border-color: var(--border-hover);
-      color: var(--text-primary);
-      background: var(--bg-glass);
-    }
-
-    /* Quick Prompts */
-    .prompts-section {
-      padding: 20px 32px;
-      background: linear-gradient(180deg, rgba(99,102,241,0.05) 0%, transparent 100%);
-      border-top: 1px solid var(--border);
-    }
-
-    .prompts-label {
-      font-size: 11px;
+    .hero-copy { padding-top: 4rem; }
+    h1 {
+      font-size: clamp(2.25rem, 6vw, 4rem);
       font-weight: 700;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 1.5px;
-      margin-bottom: 12px;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      text-wrap: balance;
+      max-width: 15ch;
+    }
+    .lede {
+      margin-top: 1.25rem;
+      max-width: 52ch;
+      font-size: 1.125rem;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    /* ---------- question box: sits on the seam between navy and paper ---------- */
+    .ask { margin-top: -2.25rem; position: relative; }
+    .ask-form {
       display: flex;
-      align-items: center;
-      gap: 8px;
+      align-items: stretch;
+      background: var(--sheet);
+      border-radius: 14px;
+      box-shadow: var(--lift-high);
+      padding: 0.5rem;
+      transition: box-shadow 0.2s ease;
     }
-
-    .prompts-grid {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+    .ask-form:focus-within { box-shadow: var(--lift-high), 0 0 0 3px rgba(15, 124, 121, 0.35); }
+    .ask-input {
+      flex: 1; min-width: 0;
+      border: 0;
+      padding: 0.875rem 1rem;
+      font: inherit;
+      font-size: 1.1875rem;
+      color: var(--ink);
+      background: transparent;
     }
-
-    .prompt-chip {
-      background: var(--bg-glass);
-      border: 1px solid var(--border);
-      padding: 10px 18px;
-      border-radius: 100px;
-      font-size: 13px;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.3s ease;
-      backdrop-filter: blur(10px);
-      position: relative;
-      overflow: hidden;
+    .ask-input:focus { outline: none; }
+    .ask-input::placeholder { color: #8A97A5; }
+    .kbd-hint {
+      align-self: center;
+      margin-right: 0.75rem;
+      padding: 0.125rem 0.5rem;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      font-family: var(--sans);
+      font-size: 0.8125rem;
+      color: var(--muted);
     }
-
-    .prompt-chip::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      z-index: 0;
-    }
-
-    .prompt-chip span {
-      position: relative;
-      z-index: 1;
-    }
-
-    .prompt-chip:hover {
-      border-color: transparent;
-      color: white;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.25);
-    }
-
-    .prompt-chip:hover::before {
-      opacity: 1;
-    }
-
-    /* Loading State */
-    .loading-state {
-      padding: 60px 32px;
-      text-align: center;
-      display: none;
-    }
-
-    .loader-ring {
-      width: 60px; height: 60px;
-      border: 3px solid rgba(99, 102, 241, 0.1);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0 auto 24px;
-      position: relative;
-    }
-
-    .loader-ring::after {
-      content: '';
-      position: absolute;
-      inset: -6px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      border-top-color: var(--accent-secondary);
-      animation: spin 1.5s linear infinite reverse;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .loading-text {
-      font-size: 16px;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-
-    .loading-subtext {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 8px;
-    }
-
-    /* Results Section */
-    .results-section {
-      padding: 32px;
-      display: none;
-    }
-
-    .results-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }
-
-    .results-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
+    .run {
+      border: 0;
+      border-radius: 10px;
+      padding: 0 2rem;
+      font: inherit;
+      font-size: 1.0625rem;
       font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-
-    .results-title .icon {
-      width: 32px; height: 32px;
-      background: linear-gradient(135deg, var(--success), #34d399);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-    }
-
-    .results-actions {
-      display: flex;
-      gap: 10px;
-    }
-
-    .btn-small {
-      background: var(--bg-glass);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      padding: 8px 16px;
-      border-radius: 10px;
-      font-size: 13px;
+      color: #fff;
+      background: var(--teal);
       cursor: pointer;
-      transition: all 0.3s ease;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      backdrop-filter: blur(10px);
     }
+    .run:hover { background: var(--teal-deep); }
+    .run:disabled { background: #6FA9A7; cursor: progress; }
 
-    .btn-small:hover {
-      border-color: var(--border-hover);
-      color: var(--text-primary);
-      background: rgba(255,255,255,0.06);
+    .examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+    .example {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.4375rem 0.9375rem;
+      font: inherit;
+      font-size: 0.9375rem;
+      color: var(--ink);
+      background: var(--sheet);
+      cursor: pointer;
     }
+    .example:hover { border-color: var(--teal); color: var(--teal-deep); }
 
-    .btn-small.copied {
-      background: rgba(16, 185, 129, 0.15);
-      border-color: var(--success);
-      color: var(--success);
-    }
-
-    /* Table */
-    .table-wrapper {
-      overflow-x: auto;
+    /* ---------- route panel: how a question gets answered ---------- */
+    .route-panel {
+      margin-top: 2.5rem;
+      background: var(--sheet);
+      border: 1px solid var(--hair);
       border-radius: 16px;
-      border: 1px solid var(--border);
-      background: rgba(0,0,0,0.2);
+      box-shadow: var(--lift);
+      padding: 1.75rem 1.75rem 1.5rem;
     }
-
-    .results-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      font-family: 'Inter', sans-serif;
+    .route-head {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 0.5rem 1.5rem; margin-bottom: 1.5rem;
     }
+    .route-head h2 { font-size: 1.0625rem; font-weight: 600; color: var(--navy); }
+    .tally { font-size: 0.9375rem; color: var(--muted); }
+    .tally strong { color: var(--teal-deep); font-weight: 600; }
 
-    .results-table thead {
-      background: linear-gradient(180deg, rgba(99,102,241,0.1) 0%, rgba(99,102,241,0.05) 100%);
+    .route-track { position: relative; }
+    .route { display: grid; grid-template-columns: repeat(3, 1fr); list-style: none; }
+    .stop { position: relative; padding-right: 1.5rem; }
+    .stop::after { /* connector to the next stop */
+      content: '';
+      position: absolute;
+      top: 7px; left: 22px; right: 0;
+      height: 2px;
+      background: var(--hair);
+      transition: background 0.35s ease;
     }
-
-    .results-table th {
-      padding: 16px 20px;
-      text-align: left;
-      font-weight: 600;
-      color: var(--text-secondary);
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      white-space: nowrap;
+    .stop:last-child::after { display: none; }
+    .stop-mark {
+      position: relative; z-index: 1;
+      display: block;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      background: var(--sheet);
+      transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
     }
+    .stop-name { display: block; margin-top: 0.875rem; font-weight: 600; color: var(--navy); }
+    .stop-desc { display: block; margin-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); max-width: 30ch; transition: color 0.35s ease; }
 
-    .results-table td {
-      padding: 14px 20px;
-      color: var(--text-primary);
-      border-bottom: 1px solid rgba(255,255,255,0.03);
-      font-variant-numeric: tabular-nums;
+    /* after an answer: earlier stops were checked, one answered, later ones never ran */
+    .stop { transition: opacity 0.35s ease; }
+    .route.has-answer .stop { opacity: 0.5; }
+    .route.has-answer .stop.passed { opacity: 0.8; }
+    .route.has-answer .stop.answered { opacity: 1; }
+    .stop.passed .stop-mark { border-color: var(--teal); }
+    .stop.passed::after { background: var(--teal); }
+    .stop.answered .stop-mark { border-color: var(--teal); background: var(--teal); box-shadow: 0 0 0 5px var(--teal-soft); }
+    .stop.answered .stop-desc { color: var(--ink); }
+
+    /* while a question runs, a pulse travels along the route */
+    .route-pulse {
+      position: absolute; top: 7px; left: 8px; right: 33.3%;
+      height: 2px; overflow: hidden; pointer-events: none;
+      opacity: 0; transition: opacity 0.2s ease;
     }
-
-    .results-table tbody tr {
-      transition: background 0.2s ease;
+    .route-pulse::before {
+      content: '';
+      position: absolute; top: 0; bottom: 0; left: 0;
+      width: 35%;
+      background: linear-gradient(90deg, transparent, var(--teal), transparent);
+      animation: travel 1.4s ease-in-out infinite;
     }
+    .route-track.is-running .route-pulse { opacity: 1; }
+    @keyframes travel { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-    .results-table tbody tr:hover {
-      background: rgba(99, 102, 241, 0.05);
-    }
+    .route-status { margin-top: 1.25rem; font-size: 0.9375rem; color: var(--muted); min-height: 1.5em; max-width: 72ch; }
 
-    .results-table tbody tr:last-child td {
-      border-bottom: none;
-    }
+    /* ---------- answer ---------- */
+    .answer { margin-top: 3rem; }
+    .answer[hidden], .notice[hidden], .result[hidden], .sql-panel[hidden], .tally[hidden], .truncated[hidden] { display: none; }
 
-    .results-table .null-value {
-      color: var(--text-muted);
-      font-style: italic;
-    }
-
-    .results-table .number-value {
-      color: #a5b4fc;
-      font-weight: 500;
-    }
-
-    .results-table .date-value {
-      color: #c4b5fd;
-    }
-
-    /* Stats Bar */
-    .stats-bar {
-      display: flex;
-      gap: 24px;
-      padding: 16px 32px;
-      background: rgba(0,0,0,0.2);
-      border-top: 1px solid var(--border);
-    }
-
-    .stat-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .stat-value {
-      color: var(--text-primary);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Explanation Panel */
-    .explanation-panel {
-      padding: 20px 32px;
-      background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(139,92,246,0.05));
-      border-top: 1px solid rgba(99,102,241,0.15);
-      display: none;
-    }
-
-    .explanation-content {
-      display: flex;
-      align-items: flex-start;
-      gap: 16px;
-    }
-
-    .explanation-icon {
-      width: 40px; height: 40px;
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
+    .notice {
+      padding: 1.125rem 1.25rem;
       border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      flex-shrink: 0;
-      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+      background: var(--error-soft);
+      border: 1px solid #EBC9C2;
+      max-width: 62ch;
     }
+    .notice strong { display: block; margin-bottom: 0.25rem; color: var(--error); }
+    .notice p { color: var(--ink); }
 
-    .explanation-text {
-      font-size: 14px;
-      color: var(--text-secondary);
-      line-height: 1.7;
-      margin: 0;
+    .answer-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 1rem 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--line);
     }
-
-    /* SQL Preview (collapsible) */
-    .sql-preview {
-      padding: 20px 32px;
-      background: rgba(0,0,0,0.3);
-      border-top: 1px solid var(--border);
-      display: none;
-    }
-
-    .sql-toggle {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .answer-title { font-size: clamp(1.375rem, 3vw, 1.75rem); font-weight: 600; letter-spacing: -0.02em; color: var(--navy); line-height: 1.2; }
+    .answer-meta { margin-top: 0.375rem; font-size: 0.9375rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tool {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.4375rem 0.875rem;
+      font: inherit;
+      font-size: 0.9375rem;
+      color: var(--ink);
+      background: var(--sheet);
       cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 12px;
     }
+    .tool:hover { border-color: var(--muted); }
+    .tool[aria-expanded="true"] { border-color: var(--teal); color: var(--teal-deep); background: var(--teal-soft); }
+    .tool[hidden] { display: none; }
 
-    .sql-toggle:hover {
-      color: var(--text-secondary);
-    }
-
-    .sql-toggle .arrow {
-      transition: transform 0.3s ease;
-      font-size: 10px;
-    }
-
-    .sql-toggle.open .arrow {
-      transform: rotate(180deg);
-    }
-
-    .sql-code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 13px;
-      line-height: 1.7;
-      color: #a5b4fc;
-      background: #0f0f23;
-      padding: 20px;
+    .sql-panel {
+      margin-top: 1.25rem;
+      padding: 1.125rem 1.25rem;
+      background: var(--navy);
+      color: #E6EDF3;
       border-radius: 12px;
-      border: 1px solid var(--border);
-      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.875rem;
+      line-height: 1.65;
       white-space: pre-wrap;
       word-break: break-word;
     }
+    .sql-panel .kw { color: var(--teal-bright); }
+    .sql-panel .str { color: #F2C98A; }
+    .sql-panel .num { color: #B9C7F5; }
 
-    .sql-keyword { color: #c084fc; font-weight: 600; }
-    .sql-function { color: #67e8f9; }
-    .sql-string { color: #86efac; }
-    .sql-number { color: #fcd34d; }
-    .sql-comment { color: #6b7280; font-style: italic; }
-
-    /* Config Panel */
-    .config-panel {
-      margin-top: 24px;
+    .table-wrap {
+      margin-top: 1.25rem;
+      background: var(--sheet);
+      border: 1px solid var(--hair);
+      border-radius: 14px;
+      box-shadow: var(--lift);
+      overflow: auto;
+      max-height: 70vh;
     }
-
-    .config-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px 24px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      backdrop-filter: blur(20px);
-    }
-
-    .config-toggle:hover {
-      border-color: var(--border-hover);
-      background: rgba(255,255,255,0.04);
-    }
-
-    .config-toggle-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 14px;
+    table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+    th, td { padding: 0.75rem 1.125rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hair); }
+    th {
+      position: sticky; top: 0; z-index: 1;
+      background: #F7F9FB;
       font-weight: 600;
-      color: var(--text-secondary);
+      font-size: 0.875rem;
+      color: var(--muted);
+      border-bottom-color: var(--line);
+    }
+    tbody tr:hover td { background: #F7F9FB; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td.n, th.n { text-align: right; }
+    td.n { font-family: var(--mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+    .null { color: #9AA6B2; font-style: italic; }
+    .no-rows { padding: 2rem 1.125rem; color: var(--muted); white-space: normal; }
+
+    .truncated { margin-top: 0.75rem; font-size: 0.875rem; color: var(--muted); }
+
+    .foot {
+      margin-top: 5rem; padding: 1.5rem 0 2.5rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.875rem; color: var(--muted);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem;
+    }
+    .foot a { color: var(--muted); }
+
+    @media (max-width: 40rem) {
+      .wrap { padding: 0 1rem; }
+      .hero { padding-bottom: 5.5rem; }
+      .hero-copy { padding-top: 2.5rem; }
+      .ask-form { flex-direction: column; padding: 0.375rem; }
+      .kbd-hint { display: none; }
+      .run { padding: 0.875rem; }
+      .route-panel { padding: 1.25rem; }
+      .route { grid-template-columns: 1fr; gap: 1rem; }
+      .stop { display: grid; grid-template-columns: 16px 1fr; column-gap: 0.875rem; padding-right: 0; }
+      .stop::after, .route-pulse { display: none; }
+      .stop-mark { margin-top: 0.25rem; grid-row: span 2; }
+      .stop-name { margin-top: 0; }
     }
 
-    .config-toggle-left .gear-icon {
-      width: 36px; height: 36px;
-      background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-    }
-
-    .config-arrow {
-      color: var(--text-muted);
-      transition: transform 0.3s ease;
-      font-size: 12px;
-    }
-
-    .config-arrow.open {
-      transform: rotate(180deg);
-    }
-
-    .config-body {
-      display: none;
-      padding: 24px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-top: none;
-      border-radius: 0 0 16px 16px;
-      backdrop-filter: blur(20px);
-      margin-top: -8px;
-      padding-top: 32px;
-    }
-
-    .config-row {
-      display: flex;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-
-    .config-field {
-      flex: 1;
-    }
-
-    .config-field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .config-input {
-      width: 100%;
-      padding: 12px 16px;
-      background: rgba(0,0,0,0.3);
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      color: var(--text-primary);
-      font-size: 14px;
-      font-family: 'Inter', sans-serif;
-      outline: none;
-      transition: all 0.3s ease;
-    }
-
-    .config-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
-
-    .config-input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .config-hint {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 8px;
-    }
-
-    /* Footer */
-    .app-footer {
-      text-align: center;
-      margin-top: 40px;
-      padding-bottom: 40px;
-    }
-
-    .footer-text {
-      font-size: 12px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .footer-dot {
-      width: 4px; height: 4px;
-      background: var(--accent);
-      border-radius: 50%;
-      animation: pulse 2s ease-in-out infinite;
-    }
-
-    /* Animations */
-    @keyframes fadeInDown {
-      from { opacity: 0; transform: translateY(-20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes slideIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .animate-in {
-      animation: slideIn 0.5s ease forwards;
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .hero-title { font-size: 36px; }
-      .action-bar { flex-direction: column; align-items: stretch; }
-      .btn-ghost { margin-left: 0; }
-      .config-row { flex-direction: column; }
-      .stats-bar { flex-wrap: wrap; gap: 12px; }
-      .results-header { flex-direction: column; gap: 12px; align-items: flex-start; }
-    }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
-
-    /* Empty State */
-    .empty-state {
-      text-align: center;
-      padding: 60px 32px;
-      color: var(--text-muted);
-    }
-
-    .empty-state .empty-icon {
-      font-size: 48px;
-      margin-bottom: 16px;
-      opacity: 0.5;
-    }
-
-    .empty-state p {
-      font-size: 15px;
-    }
-
-    /* Error State */
-    .error-state {
-      padding: 20px 32px;
-      background: linear-gradient(135deg, rgba(239,68,68,0.1), rgba(239,68,68,0.05));
-      border-top: 1px solid rgba(239,68,68,0.2);
-      display: none;
-    }
-
-    .error-content {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      color: #fca5a5;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .error-icon {
-      font-size: 20px;
-      flex-shrink: 0;
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
-<base target="_blank">
 </head>
 <body>
-  <!-- Background Effects -->
-  <div class="bg-orb"></div>
-  <div class="bg-orb"></div>
-  <div class="bg-orb"></div>
-  <div class="grid-overlay"></div>
-
-  <div class="app-container">
-    <!-- Hero -->
-    <div class="hero-section">
-      <div class="hero-badge">
-        <span class="pulse-dot"></span>
-        <span>Hybrid NLP-to-SQL Engine</span>
+  <header class="hero">
+    <div class="wrap">
+      <div class="topbar">
+        <span class="brand">
+          <!-- logo: the route, with the middle stop lit -->
+          <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true">
+            <line x1="5" y1="6" x2="29" y2="6" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+            <circle cx="5" cy="6" r="4" fill="#14212F" stroke="rgba(255,255,255,0.6)" stroke-width="2"/>
+            <circle cx="17" cy="6" r="5" fill="#5CC8C2"/>
+            <circle cx="29" cy="6" r="4" fill="#14212F" stroke="rgba(255,255,255,0.6)" stroke-width="2"/>
+          </svg>
+          QueryLens
+        </span>
+        <span class="status" id="status" data-state="pending" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">Connecting to the database</span>
+        </span>
       </div>
-      <h1 class="hero-title">QueryLens</h1>
-      <p class="hero-subtitle">Ask questions in plain English. Get database results instantly. No SQL knowledge required.</p>
+      <div class="hero-copy">
+        <h1>Ask the shop database a question</h1>
+        <p class="lede">Orders, products, customers, employees, suppliers and payments. Type a question in plain English and get a table back.</p>
+      </div>
     </div>
+  </header>
 
-    <!-- Main Card -->
-    <div class="card-3d">
-      <!-- Input Section -->
-      <div class="input-section">
-        <div class="input-label">
-          <div class="icon">🎯</div>
-          <span>Ask Your Question</span>
-        </div>
-        <div class="input-area">
-          <textarea id="nlInput" class="nl-input" placeholder="e.g., Show me the top 5 customers by total order amount in 2024..."></textarea>
-          <div class="input-glow"></div>
-        </div>
+  <main class="wrap">
+    <section class="ask" aria-label="Ask a question">
+      <form class="ask-form" id="askForm">
+        <input id="question" class="ask-input" type="text" autocomplete="off"
+               placeholder="Top 5 customers by total order amount" aria-label="Your question">
+        <kbd class="kbd-hint" aria-hidden="true">Enter</kbd>
+        <button id="runBtn" class="run" type="submit">Run</button>
+      </form>
 
-        <div class="action-bar">
-          <button id="generateBtn" class="btn-primary" onclick="generateSQL()">
-            <span>⚡</span> Execute Query
-          </button>
+      <div class="examples" aria-label="Example questions">
+        <button type="button" class="example">How many orders are there?</button>
+        <button type="button" class="example">Show pending orders</button>
+        <button type="button" class="example">Top 5 most expensive products</button>
+        <button type="button" class="example">Total sales by category</button>
+        <button type="button" class="example">Number of employees in each department</button>
+      </div>
+    </section>
 
-          <select id="dbDialect" class="select-styled">
-            <option value="auto">Auto-detect Dialect</option>
-            <option value="mysql">MySQL</option>
-            <option value="postgresql">PostgreSQL</option>
-            <option value="sqlite">SQLite</option>
-            <option value="mssql">SQL Server</option>
-            <option value="oracle">Oracle</option>
-          </select>
+    <section class="route-panel" aria-labelledby="routeTitle">
+      <div class="route-head">
+        <h2 id="routeTitle">How your question gets answered</h2>
+        <p class="tally" id="tally" hidden></p>
+      </div>
+      <div class="route-track" id="routeTrack">
+        <ol class="route" id="route">
+          <li class="stop" data-step="cache">
+            <span class="stop-mark" aria-hidden="true"></span>
+            <span class="stop-name">Saved answer</span>
+            <span class="stop-desc">Reuses the SQL from an earlier question that means the same thing.</span>
+          </li>
+          <li class="stop" data-step="compiled">
+            <span class="stop-mark" aria-hidden="true"></span>
+            <span class="stop-name">Built-in rules</span>
+            <span class="stop-desc">Turns the question into SQL with rules written for this database.</span>
+          </li>
+          <li class="stop" data-step="llm_fallback">
+            <span class="stop-mark" aria-hidden="true"></span>
+            <span class="stop-name">AI</span>
+            <span class="stop-desc">Writes the SQL only when the rules can’t handle the question.</span>
+          </li>
+        </ol>
+        <div class="route-pulse" aria-hidden="true"></div>
+      </div>
+      <p class="route-status" id="routeStatus" aria-live="polite">Each question tries these in order and stops at the first that works.</p>
+    </section>
 
-          <button class="btn-ghost" onclick="clearAll()">
-            Clear
-          </button>
-        </div>
+    <section class="answer" id="answer" hidden aria-live="polite">
+      <div class="notice" id="notice" hidden>
+        <strong id="noticeTitle"></strong>
+        <p id="noticeText"></p>
       </div>
 
-      <!-- Quick Prompts -->
-      <div class="prompts-section">
-        <div class="prompts-label">
-          <span>✨</span> Try These Examples
-        </div>
-        <div class="prompts-grid">
-          <div class="prompt-chip" onclick="setPrompt('How many orders are there?')">
-            <span>🔢 Count all orders</span>
+      <div class="result" id="result" hidden>
+        <div class="answer-head">
+          <div>
+            <h2 class="answer-title" id="answerTitle"></h2>
+            <p class="answer-meta" id="answerMeta"></p>
           </div>
-          <div class="prompt-chip" onclick="setPrompt('Number of employees in each department')">
-            <span>👥 Employees per department</span>
-          </div>
-          <div class="prompt-chip" onclick="setPrompt('Top 5 most expensive products')">
-            <span>💰 Most expensive products</span>
-          </div>
-          <div class="prompt-chip" onclick="setPrompt('Show pending orders')">
-            <span>📦 Pending orders</span>
-          </div>
-          <div class="prompt-chip" onclick="setPrompt('Total sales by category')">
-            <span>📊 Sales by category</span>
+          <div class="toolbar">
+            <button type="button" class="tool" id="sqlBtn" aria-expanded="false" aria-controls="sqlPanel">Show SQL</button>
+            <button type="button" class="tool" id="copyBtn">Copy table</button>
+            <button type="button" class="tool" id="csvBtn">Download CSV</button>
           </div>
         </div>
-      </div>
-
-      <!-- Loading State -->
-      <div id="loadingState" class="loading-state">
-        <div class="loader-ring"></div>
-        <div class="loading-text" id="loadingText">Translating your question...</div>
-        <div class="loading-subtext" id="loadingSubtext">Converting natural language to SQL and executing on your database</div>
-      </div>
-
-      <!-- Error State -->
-      <div id="errorState" class="error-state">
-        <div class="error-content">
-          <span class="error-icon">⚠️</span>
-          <span id="errorText"></span>
-        </div>
-      </div>
-
-      <!-- Results Section -->
-      <div id="resultsSection" class="results-section">
-        <div class="results-header">
-          <div class="results-title">
-            <div class="icon">📊</div>
-            <span>Query Results</span>
-          </div>
-          <div class="results-actions">
-            <button class="btn-small" onclick="copyResults()" id="copyBtn">
-              📋 Copy Results
-            </button>
-            <button class="btn-small" onclick="downloadCSV()">
-              ⬇️ Export CSV
-            </button>
-          </div>
-        </div>
-
-        <div class="table-wrapper">
-          <table class="results-table">
-            <thead id="resultsHead"></thead>
-            <tbody id="resultsBody"></tbody>
+        <pre class="sql-panel" id="sqlPanel" hidden></pre>
+        <div class="table-wrap">
+          <table>
+            <thead id="thead"></thead>
+            <tbody id="tbody"></tbody>
           </table>
         </div>
+        <p class="truncated" id="truncated" hidden></p>
       </div>
+    </section>
 
-      <!-- Stats Bar -->
-      <div id="statsBar" class="stats-bar" style="display: none;">
-        <div class="stat-item">
-          <span>Rows:</span>
-          <span class="stat-value" id="statRows">0</span>
-        </div>
-        <div class="stat-item">
-          <span>Columns:</span>
-          <span class="stat-value" id="statCols">0</span>
-        </div>
-        <div class="stat-item">
-          <span>Execution Time:</span>
-          <span class="stat-value" id="statTime">0ms</span>
-        </div>
-        <div class="stat-item">
-          <span>SQL Dialect:</span>
-          <span class="stat-value" id="statDialect">Auto</span>
-        </div>
-      </div>
-
-      <!-- Explanation Panel -->
-      <div id="explanationPanel" class="explanation-panel">
-        <div class="explanation-content">
-          <div class="explanation-icon">💡</div>
-          <p class="explanation-text" id="explanationText"></p>
-        </div>
-      </div>
-
-      <!-- SQL Preview (Collapsible) -->
-      <div id="sqlPreview" class="sql-preview">
-        <div class="sql-toggle" onclick="toggleSQL()">
-          <span>🔍</span>
-          <span>View Generated SQL</span>
-          <span class="arrow" id="sqlArrow">▼</span>
-        </div>
-        <div id="sqlCodeBlock" style="display: none;">
-          <pre class="sql-code" id="sqlOutput"></pre>
-        </div>
-      </div>
-    </div>
-
-    <!-- Config Panel -->
-    <div class="config-panel">
-      <div class="config-toggle" onclick="toggleConfig()">
-        <div class="config-toggle-left">
-          <div class="gear-icon">⚙️</div>
-          <span>API Configuration</span>
-        </div>
-        <span class="config-arrow" id="configArrow">▼</span>
-      </div>
-      <div class="config-body" id="configBody">
-        <div class="config-row">
-          <div class="config-field" style="flex: 2;">
-            <label>Backend API URL</label>
-            <input type="text" id="apiUrl" class="config-input" placeholder="/query" value="">
-          </div>
-          <div class="config-field">
-            <label>Timeout (seconds)</label>
-            <input type="number" id="timeout" class="config-input" value="120" min="5" max="300">
-          </div>
-        </div>
-        <div class="config-row">
-          <div class="config-field">
-            <label>API Key (optional)</label>
-            <input type="password" id="apiKey" class="config-input" placeholder="Bearer token or API key">
-          </div>
-          <div class="config-field">
-            <label>Request Method</label>
-            <select id="reqMethod" class="config-input" style="cursor: pointer;">
-              <option value="POST">POST</option>
-            </select>
-          </div>
-        </div>
-        <p class="config-hint">💡 Configure these settings to connect to your Swagger API. The frontend will send the natural language query and display the returned results.</p>
-      </div>
-    </div>
-
-    <!-- Footer -->
-    <div class="app-footer">
-      <p class="footer-text">
-        <span class="footer-dot"></span>
-        Powered by your Hybrid NLP-to-SQL Engine
-        <span class="footer-dot"></span>
-      </p>
-    </div>
-  </div>
+    <footer class="foot">
+      <span>Read-only: questions can look at the data but never change it.</span>
+      <a href="/docs">API docs</a>
+    </footer>
+  </main>
 
   <script>
+    const API_URL = '/query';
+    // A normal answer takes 1-3 s. After 15 min idle the free host sleeps and the
+    // first request can take ~1 min, so don't give up early.
+    const REQUEST_TIMEOUT_S = 120;
+    const SLOW_AFTER_MS = 6000;
 
-    // ===== STATE =====
-    let currentResults = null;
-    let currentSQL = '';
+    const STEPS = ['cache', 'compiled', 'llm_fallback'];
+    const ANSWERED_BY = {
+      cache: 'Answered from a saved answer. No AI used.',
+      compiled: 'Answered by the built-in rules. No AI used.',
+      llm_fallback: 'The built-in rules couldn’t handle this one, so AI wrote the SQL.',
+    };
+    const IDLE_STATUS = 'Each question tries these in order and stops at the first that works.';
+    // [title, text]; text null = show the server's own message, which is already plain English
+    const FAILURES = {
+      rejected: ['This question doesn’t match the database', 'Ask about orders, products, customers, employees, suppliers or payments.'],
+      unsupported: ['This can’t be answered here', null],
+      llm_unavailable: ['This question needs AI, which is switched off', 'The built-in rules couldn’t handle it. Try rephrasing it more simply.'],
+    };
 
-    // ===== UI FUNCTIONS =====
-    function setPrompt(text) {
-      const input = document.getElementById('nlInput');
-      input.value = text;
-      input.focus();
-      input.style.borderColor = 'var(--accent)';
-      setTimeout(() => { input.style.borderColor = ''; }, 500);
-    }
+    const $ = (id) => document.getElementById(id);
+    let current = null;               // { columns, rows }
+    const session = { asked: 0, withoutAI: 0 };
 
-    function clearAll() {
-      document.getElementById('nlInput').value = '';
-      hideOutput();
-    }
-
-    function hideOutput() {
-      document.getElementById('resultsSection').style.display = 'none';
-      document.getElementById('statsBar').style.display = 'none';
-      document.getElementById('explanationPanel').style.display = 'none';
-      document.getElementById('sqlPreview').style.display = 'none';
-      document.getElementById('errorState').style.display = 'none';
-      document.getElementById('loadingState').style.display = 'none';
-      currentResults = null;
-      currentSQL = '';
-    }
-
-    function showError(message) {
-      document.getElementById('errorText').textContent = message;
-      document.getElementById('errorState').style.display = 'block';
-      document.getElementById('loadingState').style.display = 'none';
-    }
-
-    function toggleConfig() {
-      const body = document.getElementById('configBody');
-      const arrow = document.getElementById('configArrow');
-      if (body.style.display === 'none' || !body.style.display) {
-        body.style.display = 'block';
-        arrow.classList.add('open');
-      } else {
-        body.style.display = 'none';
-        arrow.classList.remove('open');
+    // ---------- status ----------
+    async function checkStatus() {
+      const el = $('status');
+      try {
+        const r = await fetch('/ready');
+        const ok = r.ok && (await r.json()).db === 'ok';
+        el.dataset.state = ok ? 'ok' : 'down';
+        $('statusText').textContent = ok ? 'Database ready' : 'Database unreachable';
+      } catch {
+        el.dataset.state = 'down';
+        $('statusText').textContent = 'Server unreachable';
       }
     }
 
-    function toggleSQL() {
-      const block = document.getElementById('sqlCodeBlock');
-      const toggle = document.querySelector('.sql-toggle');
-      if (block.style.display === 'none') {
-        block.style.display = 'block';
-        toggle.classList.add('open');
-      } else {
-        block.style.display = 'none';
-        toggle.classList.remove('open');
-      }
-    }
-
-    // ===== SQL SYNTAX HIGHLIGHTING =====
-    function highlightSQL(sql) {
-      const keywords = ['SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'NOT', 'INSERT', 'UPDATE', 'DELETE', 'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'ON', 'GROUP', 'BY', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'UNION', 'ALL', 'DISTINCT', 'AS', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'IF', 'NULL', 'IS', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'CREATE', 'TABLE', 'ALTER', 'DROP', 'INDEX', 'VIEW', 'TRIGGER', 'PROCEDURE', 'FUNCTION', 'RETURN', 'DECLARE', 'SET', 'VALUES', 'INTO'];
-      const functions = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'CONCAT', 'SUBSTRING', 'LENGTH', 'UPPER', 'LOWER', 'TRIM', 'DATE', 'NOW', 'CURDATE', 'DATE_SUB', 'DATE_ADD', 'DATEDIFF', 'YEAR', 'MONTH', 'DAY', 'HOUR', 'COALESCE', 'IFNULL', 'CAST', 'CONVERT'];
-
-      let highlighted = sql
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-      // Comments
-      highlighted = highlighted.replace(/(--.*$)/gm, '<span class="sql-comment">$1</span>');
-
-      // Strings
-      highlighted = highlighted.replace(/('[^']*')/g, '<span class="sql-string">$1</span>');
-
-      // Numbers
-      highlighted = highlighted.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="sql-number">$1</span>');
-
-      // Functions
-      functions.forEach(fn => {
-        const regex = new RegExp(`\\b(${fn})\\s*(?=\\()`, 'gi');
-        highlighted = highlighted.replace(regex, '<span class="sql-function">$1</span>');
-      });
-
-      // Keywords
-      keywords.forEach(kw => {
-        const regex = new RegExp(`\\b(${kw})\\b`, 'gi');
-        highlighted = highlighted.replace(regex, '<span class="sql-keyword">$1</span>');
-      });
-
-      return highlighted;
-    }
-
-    // ===== FORMAT CELL VALUE =====
-    function escapeHtml(value) {
-      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // ---------- helpers ----------
+    function esc(v) {
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function formatCell(value) {
-      if (value === null || value === undefined) return '<span class="null-value">NULL</span>';
-      if (typeof value === 'number') return `<span class="number-value">${value.toLocaleString()}</span>`;
-      if (/^\d{4}-\d{2}-\d{2}/.test(String(value))) return `<span class="date-value">${escapeHtml(value)}</span>`;
-      return escapeHtml(value);
+    function highlightSQL(sql) {
+      const kw = /\b(SELECT|FROM|WHERE|AND|OR|NOT|JOIN|LEFT|RIGHT|INNER|OUTER|ON|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|UNION|ALL|DISTINCT|AS|CASE|WHEN|THEN|ELSE|END|NULL|IS|IN|EXISTS|BETWEEN|LIKE|ILIKE|ASC|DESC|COUNT|SUM|AVG|MIN|MAX|ROUND|LOWER|UPPER|COALESCE|CAST|EXTRACT|DATE_TRUNC|INTERVAL|CURRENT_DATE|NOW)\b/gi;
+      // split out string literals first so keywords inside them stay untouched
+      return sql.split(/('(?:[^']|'')*')/g).map((part, i) => {
+        if (i % 2) return `<span class="str">${esc(part)}</span>`;
+        return esc(part)
+          .replace(kw, '<span class="kw">$1</span>')
+          .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="num">$1</span>');
+      }).join('');
     }
 
-    // ===== RENDER RESULTS =====
-    function renderResults(data) {
-      const { columns, rows } = data.results;
-      currentResults = data.results;
-      currentSQL = data.sql;
+    const isNum = (v) => typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v));
 
-      // Render table header
-      const head = document.getElementById('resultsHead');
-      head.innerHTML = `<tr>${columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
-
-      // Render table body
-      const body = document.getElementById('resultsBody');
-      if (rows.length === 0) {
-        body.innerHTML = `<tr><td colspan="${columns.length}" class="empty-state"><div class="empty-icon">📭</div><p>No results found</p></td></tr>`;
-      } else {
-        body.innerHTML = rows.map(row => 
-          `<tr>${row.map(cell => `<td>${formatCell(cell)}</td>`).join('')}</tr>`
-        ).join('');
-      }
-
-      // Update stats
-      document.getElementById('statRows').textContent = rows.length.toLocaleString();
-      document.getElementById('statCols').textContent = columns.length;
-      document.getElementById('statTime').textContent = (data.executionTime || 0) + 'ms';
-      document.getElementById('statDialect').textContent = document.getElementById('dbDialect').value === 'auto' ? 'Auto' : document.getElementById('dbDialect').value.toUpperCase();
-
-      // Show explanation
-      if (data.explanation) {
-        document.getElementById('explanationText').textContent = data.explanation;
-        document.getElementById('explanationPanel').style.display = 'block';
-      }
-
-      // Show SQL preview
-      document.getElementById('sqlOutput').innerHTML = highlightSQL(data.sql);
-      document.getElementById('sqlPreview').style.display = 'block';
-
-      // Show sections
-      document.getElementById('resultsSection').style.display = 'block';
-      document.getElementById('statsBar').style.display = 'flex';
-      document.getElementById('resultsSection').classList.add('animate-in');
+    const ISO_DATETIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/;
+    function fmtText(v) {
+      const m = typeof v === 'string' && v.match(ISO_DATETIME);
+      return m ? `${m[1]} ${m[2]}` : esc(v);
     }
 
-    // ===== API CALL =====
-    async function callAPI(query, dialect) {
-      const apiUrl = document.getElementById('apiUrl').value.trim() || '/query';
-      const apiKey = document.getElementById('apiKey').value.trim();
-      const timeout = parseInt(document.getElementById('timeout').value) * 1000;
-      const method = document.getElementById('reqMethod').value;
-
-      // Real API call
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeout);
-
-      const headers = {
-        'Content-Type': 'application/json',
-      };
-      if (apiKey) headers['Authorization'] = apiKey.startsWith('Bearer ') ? apiKey : `Bearer ${apiKey}`;
-
-      const body = method === 'POST' 
-        ? JSON.stringify({ query, dialect: dialect === 'auto' ? null : dialect })
-        : null;
-
-      const url = apiUrl;
-
-      try {
-        const response = await fetch(url, {
-          method,
-          headers,
-          body,
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-
-        if (!response.ok) {
-          const err = await response.text();
-          throw new Error(`API Error ${response.status}: ${err}`);
-        }
-
-        const data = await response.json();
-
-        if (data.success === false) {
-          throw new Error(data.error || `Could not answer this question (source: ${data.source}).`);
-        }
-
-        // rows arrive as objects keyed by column name; the table renders arrays
-        const columns = data.columns || [];
-        const rows = (data.rows || []).map(r => Array.isArray(r) ? r : columns.map(c => r[c]));
-        const notes = [`Answered by: ${data.source}`];
-        if (typeof data.confidence === 'number') notes.push(`confidence ${data.confidence.toFixed(2)}`);
-        if (data.truncated) notes.push(`showing the first ${data.row_count} rows (result truncated)`);
-        return {
-          sql: data.sql || '',
-          explanation: notes.join(' · '),
-          results: { columns, rows },
-          executionTime: Math.round(data.execution_time_ms || 0)
-        };
-      } catch (err) {
-        clearTimeout(timeoutId);
-        if (err.name === 'AbortError') throw new Error("The server did not answer in time. On free hosting it sleeps when idle and can take about a minute to wake up -- please try again.");
-        throw err;
-      }
+    function fmtNum(v, isId) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return esc(v);
+      if (isId) return String(v);
+      const decimals = String(v).includes('.') ? 2 : 0;
+      return n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
 
-    // ===== MAIN EXECUTE FUNCTION =====
-    async function generateSQL() {
-      const input = document.getElementById('nlInput').value.trim();
-      if (!input) {
-        showError("Please enter a question first!");
-        return;
-      }
-
-      const btn = document.getElementById('generateBtn');
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '<span>⏳</span> Processing...';
-      btn.disabled = true;
-
-      hideOutput();
-      const loadingText = document.getElementById('loadingText');
-      const loadingSubtext = document.getElementById('loadingSubtext');
-      loadingText.textContent = 'Translating your question...';
-      loadingSubtext.textContent = 'Converting natural language to SQL and executing on your database';
-      document.getElementById('loadingState').style.display = 'block';
-      // a normal answer takes 1-3 s; much longer means the free-tier server is waking up (~1 min)
-      const slowTimer = setTimeout(() => {
-        loadingText.textContent = 'Waking up the server...';
-        loadingSubtext.textContent = 'Free hosting sleeps after 15 minutes without visitors. The first question can take up to a minute; the next ones take a second or two.';
-      }, 6000);
-
-      try {
-        const dialect = document.getElementById('dbDialect').value;
-        const data = await callAPI(input, dialect);
-        document.getElementById('loadingState').style.display = 'none';
-        renderResults(data);
-      } catch (err) {
-        document.getElementById('loadingState').style.display = 'none';
-        showError(err.message);
-      } finally {
-        clearTimeout(slowTimer);
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-      }
-    }
-
-    // ===== COPY RESULTS =====
-    function copyResults() {
-      if (!currentResults) return;
-      const { columns, rows } = currentResults;
-      const csv = [columns.join('\t'), ...rows.map(r => r.join('\t'))].join('\n');
-      navigator.clipboard.writeText(csv).then(() => {
-        const btn = document.getElementById('copyBtn');
-        const original = btn.innerHTML;
-        btn.innerHTML = '✅ Copied!';
-        btn.classList.add('copied');
-        setTimeout(() => {
-          btn.innerHTML = original;
-          btn.classList.remove('copied');
-        }, 2000);
+    // ---------- route ----------
+    function paintRoute(source) {
+      const route = $('route');
+      const at = STEPS.indexOf(source);
+      route.classList.toggle('has-answer', at >= 0);
+      route.querySelectorAll('.stop').forEach((li) => {
+        const i = STEPS.indexOf(li.dataset.step);
+        li.classList.toggle('passed', at >= 0 && i < at);
+        li.classList.toggle('answered', i === at);
+        if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
       });
     }
 
-    // ===== DOWNLOAD CSV =====
-    function downloadCSV() {
-      if (!currentResults) return;
-      const { columns, rows } = currentResults;
-      const csvContent = [
-        columns.join(','),
-        ...rows.map(row => row.map(cell => {
-          const str = String(cell ?? '');
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return '"' + str.replace(/"/g, '""') + '"';
-          }
-          return str;
-        }).join(','))
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `query_results_${new Date().toISOString().slice(0,10)}.csv`;
-      link.click();
-      URL.revokeObjectURL(link.href);
+    function updateTally(source) {
+      session.asked += 1;
+      if (source !== 'llm_fallback') session.withoutAI += 1;
+      const q = session.asked === 1 ? 'question' : 'questions';
+      $('tally').innerHTML = `This session: <strong>${session.withoutAI} of ${session.asked}</strong> ${q} answered without AI`;
+      $('tally').hidden = false;
     }
 
-    // ===== KEYBOARD SHORTCUT =====
-    document.getElementById('nlInput').addEventListener('keydown', function(e) {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        generateSQL();
+    // ---------- render ----------
+    function show(part) {
+      $('answer').hidden = false;
+      $('notice').hidden = part !== 'notice';
+      $('result').hidden = part !== 'result';
+    }
+
+    function notice(title, text) {
+      $('noticeTitle').textContent = title;
+      $('noticeText').textContent = text;
+      show('notice');
+    }
+
+    function renderTable(columns, rows) {
+      const isId = columns.map((c) => /(^|_)id$/i.test(c));
+      const numeric = columns.map((_, c) => {
+        const vals = rows.map((r) => r[c]).filter((v) => v !== null && v !== undefined);
+        return vals.length > 0 && vals.every(isNum);
+      });
+      $('thead').innerHTML = '<tr>' + columns.map((c, i) =>
+        `<th scope="col"${numeric[i] ? ' class="n"' : ''}>${esc(c)}</th>`).join('') + '</tr>';
+      $('tbody').innerHTML = rows.length === 0
+        ? `<tr><td class="no-rows" colspan="${columns.length || 1}">No rows match this question.</td></tr>`
+        : rows.map((r) => '<tr>' + r.map((v, i) => {
+            if (v === null || v === undefined) return '<td class="null">null</td>';
+            return numeric[i] ? `<td class="n">${fmtNum(v, isId[i])}</td>` : `<td>${fmtText(v)}</td>`;
+          }).join('') + '</tr>').join('');
+    }
+
+    function setSqlOpen(open) {
+      $('sqlPanel').hidden = !open;
+      $('sqlBtn').setAttribute('aria-expanded', String(open));
+      $('sqlBtn').textContent = open ? 'Hide SQL' : 'Show SQL';
+    }
+
+    function renderAnswer(question, data) {
+      const columns = data.columns || [];
+      const rows = (data.rows || []).map((r) => Array.isArray(r) ? r : columns.map((c) => r[c]));
+      current = { columns, rows };
+
+      paintRoute(data.source);
+      $('routeStatus').textContent = ANSWERED_BY[data.source] || `Answered by: ${data.source}`;
+      updateTally(data.source);
+
+      $('answerTitle').textContent = question;
+      const n = rows.length;
+      const ms = Math.round(data.execution_time_ms || 0);
+      $('answerMeta').textContent = `${n.toLocaleString()} ${n === 1 ? 'row' : 'rows'} in ${ms.toLocaleString()} ms`;
+      $('truncated').hidden = !data.truncated;
+      $('truncated').textContent = `Showing the first ${n.toLocaleString()} rows. Ask a narrower question to see the rest.`;
+
+      $('sqlPanel').innerHTML = highlightSQL(data.sql || '');
+      $('sqlBtn').hidden = !data.sql;
+      setSqlOpen(false);
+
+      renderTable(columns, rows);
+      show('result');
+    }
+
+    // ---------- ask ----------
+    async function ask(question) {
+      const btn = $('runBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running';
+      paintRoute(null);
+      $('routeTrack').classList.add('is-running');
+      $('routeStatus').textContent = 'Working on it: turning your question into SQL and running it.';
+      const slow = setTimeout(() => {
+        $('routeStatus').textContent = 'Waking up the server. Free hosting sleeps after 15 minutes without visitors, so the first question can take up to a minute; the next ones take a second or two.';
+      }, SLOW_AFTER_MS);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_S * 1000);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: question }),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          let detail = '';
+          try { detail = (await res.json()).detail; } catch { /* not JSON */ }
+          throw new Error(detail || `The server answered with error ${res.status}.`);
+        }
+        const data = await res.json();
+        if (data.success === false) {
+          $('routeStatus').textContent = IDLE_STATUS;
+          const [title, text] = FAILURES[data.source]
+            || ['The query failed', `Try rephrasing the question. Details: ${data.error || 'none'}`];
+          notice(title, text ?? data.error ?? '');
+          return;
+        }
+        renderAnswer(question, data);
+      } catch (err) {
+        $('routeStatus').textContent = IDLE_STATUS;
+        if (err.name === 'AbortError') {
+          notice('No answer from the server', `Nothing came back within ${REQUEST_TIMEOUT_S} seconds. The server may still be waking up; run the question again.`);
+        } else {
+          notice('Couldn’t reach the server', `${err.message} Check your connection and run the question again.`);
+        }
+      } finally {
+        clearTimeout(slow);
+        clearTimeout(timeout);
+        $('routeTrack').classList.remove('is-running');
+        btn.disabled = false;
+        btn.textContent = 'Run';
       }
+    }
+
+    $('askForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('question').value.trim();
+      if (!q) { $('question').focus(); return; }
+      ask(q);
     });
 
-    // ===== 3D TILT EFFECT ON CARD =====
-    const card = document.querySelector('.card-3d');
-    let isHovering = false;
+    document.querySelectorAll('.example').forEach((b) => b.addEventListener('click', () => {
+      $('question').value = b.textContent;
+      ask(b.textContent);
+    }));
 
-    card.addEventListener('mouseenter', () => isHovering = true);
-    card.addEventListener('mouseleave', () => {
-      isHovering = false;
-      card.style.transform = '';
+    $('sqlBtn').addEventListener('click', () => setSqlOpen($('sqlPanel').hidden));
+
+    // ---------- copy / CSV ----------
+    function flash(btn, text) {
+      const original = btn.textContent;
+      btn.textContent = text;
+      setTimeout(() => { btn.textContent = original; }, 1800);
+    }
+
+    $('copyBtn').addEventListener('click', () => {
+      if (!current) return;
+      const tsv = [current.columns, ...current.rows].map((r) => r.map((v) => v ?? '').join('\t')).join('\n');
+      navigator.clipboard.writeText(tsv).then(() => flash($('copyBtn'), 'Copied'),
+                                             () => flash($('copyBtn'), 'Copy failed'));
     });
 
-    card.addEventListener('mousemove', (e) => {
-      if (!isHovering) return;
-      const rect = card.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width - 0.5;
-      const y = (e.clientY - rect.top) / rect.height - 0.5;
-      card.style.transform = `perspective(1000px) rotateY(${x * 3}deg) rotateX(${-y * 3}deg) translateY(-4px)`;
+    $('csvBtn').addEventListener('click', () => {
+      if (!current) return;
+      const cell = (v) => {
+        const s = String(v ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv = [current.columns, ...current.rows].map((r) => r.map(cell).join(',')).join('\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      link.download = `querylens_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
     });
+
+    checkStatus();
   </script>
 </body>
 </html>

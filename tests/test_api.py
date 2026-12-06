@@ -167,7 +167,7 @@ def test_frontend_survives_free_tier_cold_start(client_with):
     then the models load); the UI aborted at 30 s with 'Check your API URL'."""
     import re
     html = client_with(compiled_result()).get("/").text
-    default_timeout = int(re.search(r'id="timeout"[^>]*value="(\d+)"', html).group(1))
+    default_timeout = int(re.search(r'REQUEST_TIMEOUT_S = (\d+)', html).group(1))
     assert default_timeout >= 120
     assert "Check your API URL" not in html
     assert "waking up" in html.lower()
