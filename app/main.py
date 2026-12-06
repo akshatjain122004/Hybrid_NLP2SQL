@@ -12,7 +12,7 @@ from app.router.langgraph_router import build_router
 from app.validator.syntax_validator import validate_syntax
 from app.validator.safety_guard import check_safety
 from app.validator.whitelist import check_whitelist
-from app.db.executor import get_engine, execute_query
+from app.db.executor import get_engine, get_readonly_engine, execute_query
 from app.db.result_formatter import format_result
 from app.feedback.query_logger import ensure_log_table, log_query, query_logs
 from app.feedback.miss_tracker import ensure_review_table, flag_for_review
@@ -94,7 +94,7 @@ def _build_query_service_sync() -> QueryService:
     ensure_review_table(db_engine)
     logger.info(f"[lazy-init] DB engine + tables ready in {(time.perf_counter()-t)*1000:.0f}ms")
 
-    return QueryService(router, qdrant_client, db_engine, readonly_engine=db_engine)  # Task 5: real read-only engine
+    return QueryService(router, qdrant_client, db_engine, readonly_engine=get_readonly_engine())
 
 
 _init_lock = asyncio.Lock()
@@ -138,6 +138,7 @@ class QueryResponse(BaseModel):
     columns: list = []
     rows: list = []
     row_count: int = 0
+    truncated: bool = False
     execution_time_ms: float = 0.0
     confidence: Optional[float] = None
     tokens: Optional[dict] = None
