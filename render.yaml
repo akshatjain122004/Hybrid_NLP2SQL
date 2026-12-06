@@ -1,0 +1,35 @@
+# Render Blueprint: one free Docker web service. Secrets are entered in the Render dashboard
+# (sync: false). Render's disk is ephemeral, so the cache lives in Qdrant Cloud (QDRANT_URL);
+# never set QDRANT_PATH here.
+services:
+  - type: web
+    name: hybrid-nl2sql
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: READONLY_DATABASE_URL
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION
+        value: nl_sql_cache
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: CORS_ORIGINS
+        value: ""          # the UI is served by the API itself (same origin)
+      - key: MAX_RESULT_ROWS
+        value: "1000"
+      - key: STATEMENT_TIMEOUT_S
+        value: "10"
+      - key: CACHE_THRESHOLD
+        value: "0.92"

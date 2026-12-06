@@ -39,6 +39,7 @@ class Settings:
     max_result_rows: int = 1000
     statement_timeout_s: int = 10
     cache_threshold: float = 0.92
+    fastembed_cache_path: str = str(PROJECT_ROOT / ".cache" / "fastembed")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -56,6 +57,7 @@ class Settings:
             max_result_rows=int(_str("MAX_RESULT_ROWS") or cls.max_result_rows),
             statement_timeout_s=int(_str("STATEMENT_TIMEOUT_S") or cls.statement_timeout_s),
             cache_threshold=float(_str("CACHE_THRESHOLD") or cls.cache_threshold),
+            fastembed_cache_path=_resolve_path(_str("FASTEMBED_CACHE_PATH")) or cls.fastembed_cache_path,
         )
 
 

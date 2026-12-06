@@ -2,14 +2,12 @@
 Sentence embeddings for the semantic cache: fastembed (ONNX runtime), no torch.
 Same model family as before (all-MiniLM-L6-v2, 384-d), at a fraction of the memory/image size.
 """
-import os
 import threading
 from typing import List
 
-from app.config import PROJECT_ROOT
+from app.config import get_settings
 
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-_CACHE_DIR = os.environ.get("FASTEMBED_CACHE_PATH") or str(PROJECT_ROOT / ".cache" / "fastembed")
 
 _model = None
 _lock = threading.Lock()
@@ -21,7 +19,7 @@ def _get_model():
         with _lock:
             if _model is None:
                 from fastembed import TextEmbedding
-                _model = TextEmbedding(EMBEDDING_MODEL, cache_dir=_CACHE_DIR)
+                _model = TextEmbedding(EMBEDDING_MODEL, cache_dir=get_settings().fastembed_cache_path)
     return _model
 
 

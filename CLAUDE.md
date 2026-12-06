@@ -31,6 +31,7 @@ python -m app.cache.cache_warmer         # seed Qdrant with data/seed_cache/nl_s
 python scripts/eval_bypass.py            # offline: how many probe queries avoid the LLM
 python scripts/verify_seed_cache.py      # every seed SQL runs on the read-only DB role
 docker build -f docker/Dockerfile -t nl2sql .
+docker compose -f docker/docker-compose.yml up --build   # API + local Qdrant server (secrets from .env)
 ```
 
 Never use a venv from the other OS. Never write `requirements*.txt` with PowerShell `>`

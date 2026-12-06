@@ -5,7 +5,7 @@ from app.config import Settings
 ENV_VARS = [
     "DATABASE_URL", "READONLY_DATABASE_URL", "QDRANT_URL", "QDRANT_API_KEY", "QDRANT_PATH",
     "QDRANT_COLLECTION", "OPENAI_API_KEY", "OPENAI_MODEL", "CORS_ORIGINS", "MAX_RESULT_ROWS",
-    "STATEMENT_TIMEOUT_S", "CACHE_THRESHOLD",
+    "STATEMENT_TIMEOUT_S", "CACHE_THRESHOLD", "FASTEMBED_CACHE_PATH",
 ]
 
 
@@ -41,3 +41,11 @@ def test_relative_qdrant_path_resolves_against_project_root(clean_env):
     from app.config import PROJECT_ROOT
     clean_env.setenv("QDRANT_PATH", ".qdrant_data")
     assert Settings.from_env().qdrant_path == str(PROJECT_ROOT / ".qdrant_data")
+
+
+def test_fastembed_cache_path(clean_env):
+    """Docker bakes the model into /opt/fastembed; dev keeps it in the project's .cache."""
+    from app.config import PROJECT_ROOT
+    assert Settings.from_env().fastembed_cache_path == str(PROJECT_ROOT / ".cache" / "fastembed")
+    clean_env.setenv("FASTEMBED_CACHE_PATH", "/opt/fastembed")
+    assert Settings.from_env().fastembed_cache_path == "/opt/fastembed"

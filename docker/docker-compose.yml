@@ -1,15 +1,27 @@
+# Local stack: the API plus a local Qdrant server. Run from the repo root:
+#   docker compose -f docker/docker-compose.yml up --build
+# Secrets (Neon URLs, OpenAI key) come from ../.env; nothing is hard-coded here.
 services:
   api:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    env_file: ../.env
+    environment:
+      # overrides .env: use the compose Qdrant server, not the embedded QDRANT_PATH folder
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ""
     ports:
       - "8000:8000"
-    environment:
-      - DATABASE_URL=postgresql+psycopg2://postgres:admin@host.docker.internal:5432/ecommerce
-      - QDRANT_HOST=host.docker.internal
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      - qdrant
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
     volumes:
-      - ../models:/code/models
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  qdrant_data:

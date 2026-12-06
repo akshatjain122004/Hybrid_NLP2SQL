@@ -494,7 +494,7 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 **Interfaces:**
 - Consumes: `FASTEMBED_CACHE_PATH` (Task 3), `/health` (existing).
 
-- [ ] **Step 1: Write the Dockerfile:**
+- [x] **Step 1: Write the Dockerfile:**
   - base `python:3.11-slim`
   - `ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 FASTEMBED_CACHE_PATH=/opt/fastembed`
   - `pip install --no-cache-dir -r requirements.txt`
@@ -505,16 +505,16 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 
   `.dockerignore` excludes `venv/ .venv/ .git/ data/backups/ notebooks/ docs/ .env .qdrant_data/ __pycache__/ .pytest_cache/ *.ipynb`.
   The old ~20 GB image came from the UTF-16 requirements pinning `torch==2.12.1`. On Linux that installs the CUDA build plus `nvidia-*` wheels on top of the CPU torch the Dockerfile had just installed. With Task 3 there is no torch at all.
-- [ ] **Step 2: Rewrite `docker-compose.yml`.**
+- [x] **Step 2: Rewrite `docker-compose.yml`.**
   - service `api`: `env_file: ../.env`, port `8000:8000`, `depends_on: qdrant`. The local override is `QDRANT_URL=http://qdrant:6333`, set via `environment:` only under a `local` profile, or document a `.env.local`.
   - service `qdrant`: `image: qdrant/qdrant:latest`, port `6333:6333`, volume `qdrant_data:/qdrant/storage`.
   - Remove the hard-coded `postgres:admin` URL.
-- [ ] **Step 3: Write `render.yaml`:** one `web` service, `runtime: docker`, `dockerfilePath: ./docker/Dockerfile`, `dockerContext: .`, `healthCheckPath: /health`, `plan: free`. `envVars` lists every key from Task 2 with `sync: false` (secrets are set in the dashboard), and `CORS_ORIGINS` is empty because the UI is same-origin. Leave `QDRANT_PATH` unset in production: Render's disk is ephemeral, so production uses `QDRANT_URL` (Task 14).
-- [ ] **Step 4: Verify locally:**
+- [x] **Step 3: Write `render.yaml`:** one `web` service, `runtime: docker`, `dockerfilePath: ./docker/Dockerfile`, `dockerContext: .`, `healthCheckPath: /health`, `plan: free`. `envVars` lists every key from Task 2 with `sync: false` (secrets are set in the dashboard), and `CORS_ORIGINS` is empty because the UI is same-origin. Leave `QDRANT_PATH` unset in production: Render's disk is ephemeral, so production uses `QDRANT_URL` (Task 14).
+- [x] **Step 4: Verify locally:**
   - `docker build -f docker/Dockerfile -t nl2sql .` succeeds, and `docker image ls nl2sql` shows it **under 1 GB**
   - `docker run --rm -p 8000:8000 --env-file .env nl2sql`, then `curl -XPOST localhost:8000/query -H 'content-type: application/json' -d '{"query":"show all customers"}'` returns `"success":true`
   - `docker stats` shows it under 450 MiB after 5 queries
-- [ ] **Step 5: Commit.** Run `git commit -m "build: slim docker image, local qdrant compose, render blueprint"`.
+- [x] **Step 5: Commit.** Run `git commit -m "build: slim docker image, local qdrant compose, render blueprint"`.
 
 ---
 
