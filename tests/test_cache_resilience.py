@@ -127,3 +127,40 @@ def test_extract_literals():
     assert extract_literals("cashback ukulele orders") == frozenset()
     # longest value wins: "customer support" is one literal, not also "support"-anything
     assert "customer support" in extract_literals("employees in customer support")
+
+
+# --- Task 14: local -> cloud migration keeps learned points ----------------------------
+
+def _load_migrate():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "scripts" / "migrate_qdrant.py"
+    spec = importlib.util.spec_from_file_location("migrate_qdrant", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.migrate
+
+
+def test_migrate_copies_learned_points():
+    migrate = _load_migrate()
+    coll = get_settings().qdrant_collection
+    src, dst = get_qdrant_client(":memory:"), get_qdrant_client(":memory:")
+    warm_cache(client=src)
+    for q in ("learned question one", "learned question two", "learned question three"):
+        assert add_to_cache(q, "SELECT 1 FROM orders;", client=src)
+    total = src.count(coll).count
+
+    assert migrate(src, dst, coll) == total
+    assert migrate(src, dst, coll) == total  # idempotent: ids are preserved
+    assert dst.count(coll).count == total
+    assert check_cache("learned question two", client=dst)["hit"] is True
+    src.close()
+    dst.close()
+
+
+def test_migrate_missing_source_collection_raises():
+    import pytest as _pytest
+    migrate = _load_migrate()
+    src, dst = get_qdrant_client(":memory:"), get_qdrant_client(":memory:")
+    with _pytest.raises(ValueError):
+        migrate(src, dst, "does_not_exist")

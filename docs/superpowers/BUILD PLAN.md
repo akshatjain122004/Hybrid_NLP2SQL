@@ -541,8 +541,8 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 **Interfaces:**
 - Produces: `migrate(src: QdrantClient, dst: QdrantClient, collection: str) -> int`. It creates the destination collection with the source's vector config if missing, then `scroll`s the source in batches of 256 (with vectors and payloads) and upserts to the destination. It returns the number of points copied and is idempotent, because ids are preserved. CLI: `python scripts/migrate_qdrant.py --from-path .qdrant_data --to-url $URL --api-key $KEY`.
 
-- [ ] **Step 1: Write the failing test.** `test_migrate_copies_learned_points`: two in-memory clients; the source is warmed, plus 3 `add_to_cache` points. `migrate(src, dst, coll) == src.count(coll).count`. A second run returns the same count, and `dst` holds the same total (no duplicates).
-- [ ] **Step 2: Run it.** Expected: FAIL. **Step 3: Implement it.** **Step 4: Run it** → PASS.
+- [x] **Step 1: Write the failing test.** `test_migrate_copies_learned_points`: two in-memory clients; the source is warmed, plus 3 `add_to_cache` points. `migrate(src, dst, coll) == src.count(coll).count`. A second run returns the same count, and `dst` holds the same total (no duplicates).
+- [x] **Step 2: Run it.** Expected: FAIL. **Step 3: Implement it.** **Step 4: Run it** → PASS.
 - [ ] **Step 5 (manual): Create the cloud cluster.** At https://cloud.qdrant.io create a **Free** cluster in AWS `us-west-2` (close to Render Oregon). Copy its URL and create an API key. Stop the local uvicorn (it holds the embedded folder lock), then run the migration CLI.
 - [ ] **Step 6: Write `qdrant-keepalive.yml`.** Runs on `schedule: cron "0 6 */2 * *"` and `workflow_dispatch`. One step: `curl -fsS -H "api-key: ${{ secrets.QDRANT_API_KEY }}" "${{ secrets.QDRANT_URL }}/collections/nl_sql_cache"`. The job fails (and GitHub emails you) if the cluster is gone. Add both secrets in GitHub → Settings → Secrets → Actions, and run it once manually.
 - [ ] **Step 7: Commit.** Run `git commit -m "feat: local→cloud qdrant migration; keep-alive"`.
