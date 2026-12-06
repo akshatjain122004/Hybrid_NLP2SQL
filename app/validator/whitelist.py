@@ -37,10 +37,12 @@ def check_whitelist(sql: str, schema: dict = None, dialect: str = "postgres") ->
             if alias:
                 select_aliases.add(alias)
 
+    cte_names = {cte.alias for cte in tree.find_all(exp.CTE) if cte.alias}
+
     used_tables = {t.name for t in tree.find_all(exp.Table)}
     used_columns = {c.name for c in tree.find_all(exp.Column) if c.name != "*"}
 
-    bad_tables = sorted(used_tables - valid_tables)
+    bad_tables = sorted(used_tables - valid_tables - cte_names)
     bad_columns = sorted(used_columns - valid_columns - select_aliases)
 
     return {
