@@ -3,6 +3,7 @@ from typing import TypedDict, Optional
 from langgraph.graph import StateGraph, END
 
 from app.pipeline.normalizer import QueryNormalizer
+from app.pipeline.write_intent import is_write_request
 from app.pipeline.tokenizer import QueryTokenizer
 from app.pipeline.schema_linker import SchemaLinker, to_schema_links
 from app.pipeline.intent_classifier import classify_intent
@@ -15,6 +16,9 @@ from app.llm.fallback_handler import call_llm_fallback
 from app.db.schema_graph import build_schema_graph
 
 HIGH_THRESHOLD = 0.75
+
+UNSUPPORTED_MESSAGE = ("This system can only answer questions about existing data -- "
+                       "it can't generate, insert, or modify records.")
 
 KNOWN_CATEGORICAL_VALUES = {
     "country": ["india", "usa", "uk", "united states", "germany", "france", "canada", "japan", "brazil", "china", "australia"],
@@ -53,6 +57,7 @@ class PipelineState(TypedDict, total=False):
     error: Optional[str]
     _linked: dict
     tokens: Optional[dict]
+    write_request: bool
 
 
 def _find_date_column(schema_links: dict, schema: dict) -> Optional[str]:
@@ -115,6 +120,20 @@ def preprocess_node(state, deps):
     }
 
 
+def write_guard_node(state, deps):
+    raw = state["raw_query"]
+    normalized = deps["normalizer"].normalize(raw)
+    return {**state, "write_request": is_write_request(normalized) or is_write_request(raw)}
+
+
+def write_gate(state):
+    return "write" if state.get("write_request") else "read"
+
+
+def unsupported_node(state):
+    return {**state, "sql": None, "source": "unsupported", "tokens": None, "error": UNSUPPORTED_MESSAGE}
+
+
 def safety_gate(state):
     return "unsafe" if not state["schema_links"] else "continue"
 
@@ -149,7 +168,7 @@ def fallback_node(state, deps, llm_client=None):
     sql, tokens = result["sql"], result["tokens"]
     if sql.strip() == "NOT_SUPPORTED":
         return {**state, "sql": None, "source": "unsupported", "tokens": tokens,
-                "error": "This system can only answer questions about existing data -- it can't generate, insert, or modify records."}
+                "error": UNSUPPORTED_MESSAGE}
     return {**state, "sql": sql, "source": "llm_fallback", "tokens": tokens, "error": None}
 
 
@@ -162,18 +181,22 @@ def build_router(deps=None, llm_client=None):
     deps = deps or _build_deps()
     graph = StateGraph(PipelineState)
 
+    graph.add_node("write_guard", lambda s: write_guard_node(s, deps))
+    graph.add_node("unsupported", unsupported_node)
     graph.add_node("preprocess", lambda s: preprocess_node(s, deps))
     graph.add_node("compile", lambda s: compile_node(s, deps))
     graph.add_node("finalize_high", finalize_high)
     graph.add_node("fallback", lambda s: fallback_node(s, deps, llm_client))
     graph.add_node("reject", reject_node)
 
-    graph.set_entry_point("preprocess")
+    graph.set_entry_point("write_guard")
+    graph.add_conditional_edges("write_guard", write_gate, {"write": "unsupported", "read": "preprocess"})
     graph.add_conditional_edges("preprocess", safety_gate, {"unsafe": "reject", "continue": "compile"})
     graph.add_conditional_edges("compile", confidence_gate, {"high": "finalize_high", "low": "fallback"})
     graph.add_edge("finalize_high", END)
     graph.add_edge("fallback", END)
     graph.add_edge("reject", END)
+    graph.add_edge("unsupported", END)
 
     return graph.compile()
 
