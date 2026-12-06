@@ -4,6 +4,14 @@ from typing import Dict, List, Optional
 
 from rapidfuzz import fuzz, process
 
+SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schema"
+
+# Fuzzy matching on very short tokens is noise: WRatio("in", "rating") == 90.
+MIN_FUZZY_LEN = 4
+
+# Words that fuzzy-match a column but never mean one. Add here instead of raising MATCH_THRESHOLD.
+LINK_IGNORE = frozenset()
+
 
 class SchemaLinker:
     """
@@ -35,8 +43,8 @@ class SchemaLinker:
 
     def __init__(
         self,
-        schema_path: str = "schema/schema.json",
-        synonyms_path: str = "schema/synonyms.json",
+        schema_path: str = str(SCHEMA_DIR / "schema.json"),
+        synonyms_path: str = str(SCHEMA_DIR / "synonyms.json"),
     ):
 
         self.schema = self._load_json(schema_path)
@@ -242,12 +250,19 @@ class SchemaLinker:
     # LINK SINGLE TOKEN
     ##########################################################
 
+    def is_synonym(self, token: str) -> bool:
+        token = token.lower()
+        return token in self.synonyms.get("tables", {}) or token in self.synonyms.get("columns", {})
+
     def link_token(self, token: str):
 
         synonym = self.synonym_match(token)
 
         if synonym is not None:
             return synonym
+
+        if len(token) < MIN_FUZZY_LEN or token in LINK_IGNORE:
+            return None
 
         fuzzy = self.fuzzy_match(token)
 
@@ -276,8 +291,9 @@ class SchemaLinker:
             if word.isdigit():
                 continue
 
-            # if token["is_stop"]:
-            #     continue
+            # stop words ("in", "by", "of", ...) only link when they are an exact synonym
+            if token.get("is_stop", False) and not self.is_synonym(word):
+                continue
 
             match = self.link_token(word)
 
