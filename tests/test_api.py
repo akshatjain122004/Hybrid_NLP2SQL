@@ -160,3 +160,14 @@ def test_executor_streams_instead_of_buffering_everything():
     result = execute_query("SELECT 1 AS n", engine=engine, max_rows=5)
     assert result["success"] is True
     assert seen == [True]
+
+
+def test_frontend_survives_free_tier_cold_start(client_with):
+    """Production 2026-12-07: a request after 15 min idle took 48 s (Render wakes the instance,
+    then the models load); the UI aborted at 30 s with 'Check your API URL'."""
+    import re
+    html = client_with(compiled_result()).get("/").text
+    default_timeout = int(re.search(r'id="timeout"[^>]*value="(\d+)"', html).group(1))
+    assert default_timeout >= 120
+    assert "Check your API URL" not in html
+    assert "waking up" in html.lower()
