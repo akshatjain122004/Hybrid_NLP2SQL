@@ -36,3 +36,6 @@ pipeline.fit(X, y_encoded)
 joblib.dump(pipeline, MODELS_DIR / "intent_classifier.pkl")
 joblib.dump(label_encoder, MODELS_DIR / "label_encoder.pkl")
 print(f"Saved model + label encoder to {MODELS_DIR}")
+# the app loads the numpy export, not the pickle -- keep them in sync
+import subprocess, sys
+subprocess.run([sys.executable, str(MODELS_DIR.parent / "scripts" / "export_intent_model.py")], check=True)

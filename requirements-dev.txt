@@ -1,4 +1,8 @@
 -r requirements.txt
+# training only: the app runs the exported models/intent_classifier.json with numpy.
+# scikit-learn must match the version that pickled models/*.pkl
+scikit-learn==1.9.0
+joblib==1.5.3
 pytest==9.1.1
 httpx==0.28.1
 ipykernel

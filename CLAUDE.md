@@ -94,8 +94,12 @@ proper nouns, ASC/DESC).
 - **Every correctness bug gets a regression test using the exact natural-language query that
   exposed it.** Router tests pass `build_router(llm_client=FakeClient())` so they stay offline.
 - Tests that need real services carry `@pytest.mark.integration`; the default run must work offline.
-- `scikit-learn` stays pinned to the version that pickled `models/*.pkl` (1.9.0). Retrain via
-  `notebooks/01_intent_classifier.py` if you change it.
+- The intent classifier runs at runtime with **numpy only**, from `models/intent_classifier.json`.
+  scikit-learn is a dev/training dependency (`requirements-dev.txt`), pinned to the version that
+  pickled `models/*.pkl` (1.9.0). Retrain via `notebooks/01_intent_classifier.py`, which also runs
+  `scripts/export_intent_model.py`; `test_exported_model_is_current` fails if the JSON is stale.
+  Never import sklearn/scipy/joblib under `app/` (~76 MiB of RAM on a 512 MB host).
+- spaCy is loaded once per process through `app.pipeline.nlp.get_nlp()`; never call `spacy.load` elsewhere.
 - Embeddings: `app/cache/embeddings.py` (fastembed, `sentence-transformers/all-MiniLM-L6-v2`, 384-d).
   Changing the model means re-seeding the Qdrant collection.
 - Line endings are LF (`.gitattributes`). If `git status` shows every file modified after

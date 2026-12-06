@@ -8,8 +8,8 @@ class QueryTokenizer:
     """
 
     def __init__(self):
-        import spacy
-        self.nlp = spacy.load("en_core_web_sm")
+        from app.pipeline.nlp import get_nlp
+        self.nlp = get_nlp()
 
     def tokenize(self, query: str):
 

@@ -518,3 +518,13 @@ def test_extract_order_hint():
 @pytest.mark.parametrize("table", ["customers", "products", "employees", "suppliers"])
 def test_count_templates_render_count_star(table):
     assert compile_via_template("aggregation", {}, {table: []}) == f"SELECT COUNT(*) FROM {table};"
+
+
+def test_spacy_model_loaded_once():
+    """tokenizer and entity_extractor each called spacy.load: ~22 MiB for a second copy."""
+    from app.pipeline import entity_extractor
+    from app.pipeline.nlp import get_nlp
+    from app.pipeline.tokenizer import QueryTokenizer
+
+    assert QueryTokenizer().nlp is get_nlp()
+    assert entity_extractor._get_nlp() is get_nlp()

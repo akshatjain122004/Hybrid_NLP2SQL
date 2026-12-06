@@ -1,17 +1,9 @@
 import re
 from datetime import datetime, timedelta
 
-import spacy
 from dateutil.relativedelta import relativedelta
 
-_nlp = None
-
-def _get_nlp():
-    global _nlp
-    if _nlp is None:
-        import spacy
-        _nlp = spacy.load("en_core_web_sm")
-    return _nlp
+from app.pipeline.nlp import get_nlp as _get_nlp
 
 SUPERLATIVE_DESC = {"top", "highest", "most", "best", "largest", "biggest", "priciest", "latest", "newest",
                     "maximum", "max"}
