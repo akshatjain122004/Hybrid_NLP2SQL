@@ -523,12 +523,12 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 **Files:**
 - Create: `.github/workflows/ci.yml`
 
-- [ ] **Step 1: Write `ci.yml`.** Triggers on push and pull_request. Steps:
+- [x] **Step 1: Write `ci.yml`.** Triggers on push and pull_request. Steps:
   - ubuntu-latest, setup-python 3.11 with pip cache
   - `pip install -r requirements-dev.txt`
   - `python -m pytest -q` (integration tests are excluded by `pytest.ini`; this includes `test_bypass_target`, so a change that pushes more queries to the LLM fails CI)
   - `docker build -f docker/Dockerfile .`
-- [ ] **Step 2: Commit and push.** Run `git commit -m "ci: tests and docker build"`, then `git push`. The CI run should be green.
+- [x] **Step 2: Commit and push.** Run `git commit -m "ci: tests and docker build"`, then `git push`. The CI run should be green.
 
 ---
 
