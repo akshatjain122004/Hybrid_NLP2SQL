@@ -37,6 +37,14 @@ Never use a venv from the other OS. Never write `requirements*.txt` with PowerSh
 (it produces UTF-16, which pip on Linux/Docker can't read). Use `pip freeze | Out-File -Encoding utf8`,
 or better, edit the pins by hand: `requirements.txt` lists **direct runtime deps only**.
 
+## Where things go
+
+Code in `app/<layer>/`. Tests only in `tests/` (nothing test-like at the repo root). One-off and
+dev utilities go in `scripts/`; they start with the `sys.path.insert(... parents[1])` header so
+`python scripts/x.py` works from the root. Docs and reports go in `docs/`. The web UI is
+`app/static/index.html`. Local DB dumps go in `data/backups/` (git-ignored). `venv/` is the
+Windows virtualenv; don't delete it.
+
 ## Request flow
 
 ```
@@ -70,7 +78,7 @@ proper nouns, ASC/DESC).
   it that way for templates, the compiler and the LLM prompt alike.
 - Customers all have `country = 'USA'`; suppliers span 10 countries. Real categorical values
   live in `schema/categorical_values.json` (after plan Task 9). Update it if the data changes.
-- `backup.dump` is a pg_dump of the database (git-ignored).
+- `data/backups/backup.dump` is a pg_dump of the database (git-ignored).
 
 ## Rules for changing code
 

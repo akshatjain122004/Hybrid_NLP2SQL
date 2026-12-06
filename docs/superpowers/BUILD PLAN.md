@@ -502,7 +502,7 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
   - `HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:${PORT:-8000}/health')"`
   - keep the existing `CMD`
 
-  `.dockerignore` excludes `venv/ .venv/ .git/ backup.dump notebooks/ docs/ .env .qdrant_data/ __pycache__/ .pytest_cache/ *.ipynb`.
+  `.dockerignore` excludes `venv/ .venv/ .git/ data/backups/ notebooks/ docs/ .env .qdrant_data/ __pycache__/ .pytest_cache/ *.ipynb`.
   The old ~20 GB image came from the UTF-16 requirements pinning `torch==2.12.1`. On Linux that installs the CUDA build plus `nvidia-*` wheels on top of the CPU torch the Dockerfile had just installed. With Task 3 there is no torch at all.
 - [ ] **Step 2: Rewrite `docker-compose.yml`.**
   - service `api`: `env_file: ../.env`, port `8000:8000`, `depends_on: qdrant`. The local override is `QDRANT_URL=http://qdrant:6333`, set via `environment:` only under a `local` profile, or document a `.env.local`.

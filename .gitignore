@@ -1,15 +1,17 @@
+# secrets
 .env
-venv
-.pytest_cache
-/app/__pycache__
-/app/cache/__pycache__
-__pycache__/
-/test_join_resolver.py
-/test_schema_layer.py
-QA_DEBUG_REPORT.md
-backup.dump
-frontend.html
+
+# virtualenvs (Windows: venv\, Linux: ~/.venvs/hybrid_nlp2sql or .venv/)
+venv/
 .venv/
+
+# python / tooling caches
+__pycache__/
+.pytest_cache/
 *.egg-info/
-.qdrant_data/
 .cache/
+
+# local data
+.qdrant_data/
+data/backups/
+*.dump
