@@ -444,6 +444,7 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
   - "average order amount" → `AVG(orders.total_amount)`
   - "shipped orders" → `LOWER(orders.status) = LOWER('shipped')`, compiled
   - "total sales by category" → `"department" not in sql`
+  - "top 3 cheapest products" → `ORDER BY products.price ASC` and `LIMIT 3` (found in Task 10: it sorted by rating, highest first, at confidence 0.957). Superlatives map to a column and a direction: cheapest / least expensive → price ASC; most expensive / priciest → price DESC; best / highest rated → rating DESC; worst / lowest rated → rating ASC.
 - [ ] **Step 2: Run the tests.** Expected: FAIL. The count goes to the LLM or renders `SUM(orders.total_amount)`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
