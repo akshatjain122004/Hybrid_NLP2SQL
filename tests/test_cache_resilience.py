@@ -1,8 +1,9 @@
+import json
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-from app.cache.cache_warmer import get_qdrant_client, warm_cache
+from app.cache.cache_warmer import SEED_PATH, get_qdrant_client, warm_cache
 from app.cache.semantic_cache import add_to_cache, check_cache
 from app.config import get_settings
 
@@ -70,7 +71,7 @@ def test_embedded_path_persists(tmp_path):
     client.close()
 
     reopened = get_qdrant_client(path)
-    assert reopened.count(get_settings().qdrant_collection).count == seeded == 30
+    assert reopened.count(get_settings().qdrant_collection).count == seeded == len(json.loads(SEED_PATH.read_text(encoding="utf-8")))
     reopened.close()
 
 

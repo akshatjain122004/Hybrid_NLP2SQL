@@ -407,15 +407,15 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
   - `warm_cache(...)` upserts every seed whose id isn't present yet (check with `client.retrieve(ids=...)`). It no longer uses the "count ≥ len(pairs)" shortcut. Points learned from the LLM also count toward that total, so the shortcut silently skipped any newly added seeds. It returns the number of seeds upserted.
   - `scripts/verify_seed_cache.py` runs every seed SQL on `get_readonly_engine()` and exits 1 when any SQL fails.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_all_seeds_pass_validators`: every pair passes `validate_syntax`, `check_safety` and `check_whitelist`
   - `test_seeds_and_probes_do_not_overlap`: no probe `q` (lowercased) equals any seed `nl`
   - `test_warm_adds_new_seed_after_learning`: warm with 2 pairs, `add_to_cache` 5 learned points, then warm with 3 pairs → `check_cache(<third nl>)["hit"] is True`
   - `test_seed_count`: `len(pairs) >= 150`
-- [ ] **Step 2: Run the tests.** Expected: `test_warm_adds_new_seed_after_learning` and `test_seed_count` FAIL.
-- [ ] **Step 3: Implement the warmer change and write the new pairs.** Write the pairs from the B1 categories, using the real values from `schema/categorical_values.json`. For text equality use `LOWER(col) = LOWER('v')`, as in Task 9.
-- [ ] **Step 4: Verify.** Run `python -m pytest -q` (pass), then `python scripts/verify_seed_cache.py` (exit 0), then `python -m app.cache.cache_warmer` (upserts the new seeds).
-- [ ] **Step 5: Commit.** Run `git commit -m "feat: 150+ verified seed queries; warmer adds new seeds"`.
+- [x] **Step 2: Run the tests.** Expected: `test_warm_adds_new_seed_after_learning` and `test_seed_count` FAIL.
+- [x] **Step 3: Implement the warmer change and write the new pairs.** Write the pairs from the B1 categories, using the real values from `schema/categorical_values.json`. For text equality use `LOWER(col) = LOWER('v')`, as in Task 9.
+- [x] **Step 4: Verify.** Run `python -m pytest -q` (pass), then `python scripts/verify_seed_cache.py` (exit 0), then `python -m app.cache.cache_warmer` (upserts the new seeds).
+- [x] **Step 5: Commit.** Run `git commit -m "feat: 150+ verified seed queries; warmer adds new seeds"`.
 
 ### Task B4: Compiler coverage — aggregate functions, lower-case values, COUNT templates
 

@@ -1,32 +1,790 @@
 [
-  {"nl": "show all customers", "sql": "SELECT * FROM customers;"},
-  {"nl": "list all products", "sql": "SELECT * FROM products;"},
-  {"nl": "show all orders", "sql": "SELECT * FROM orders;"},
-  {"nl": "list all employees", "sql": "SELECT * FROM employees;"},
-  {"nl": "show all suppliers", "sql": "SELECT * FROM suppliers;"},
-  {"nl": "list all categories", "sql": "SELECT * FROM categories;"},
-  {"nl": "show all payments", "sql": "SELECT * FROM payments;"},
-  {"nl": "customers in India", "sql": "SELECT * FROM customers WHERE country = 'India';"},
-  {"nl": "orders with status shipped", "sql": "SELECT * FROM orders WHERE status = 'shipped';"},
-  {"nl": "products in electronics category", "sql": "SELECT products.* FROM products JOIN categories ON products.category_id = categories.category_id WHERE categories.category_name = 'Electronics';"},
-  {"nl": "total revenue", "sql": "SELECT SUM(total_amount) FROM orders;"},
-  {"nl": "total revenue this month", "sql": "SELECT SUM(total_amount) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE);"},
-  {"nl": "average order value", "sql": "SELECT AVG(total_amount) FROM orders;"},
-  {"nl": "total quantity sold", "sql": "SELECT SUM(quantity) FROM order_items;"},
-  {"nl": "total payments received", "sql": "SELECT SUM(amount) FROM payments;"},
-  {"nl": "top 5 products by rating", "sql": "SELECT product_name, rating FROM products ORDER BY rating DESC LIMIT 5;"},
-  {"nl": "top 10 customers by spending", "sql": "SELECT customers.customer_id, SUM(orders.total_amount) AS total_spent FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id ORDER BY total_spent DESC LIMIT 10;"},
-  {"nl": "cheapest products", "sql": "SELECT product_name, price FROM products ORDER BY price ASC LIMIT 10;"},
-  {"nl": "highest rated products", "sql": "SELECT product_name, rating FROM products ORDER BY rating DESC LIMIT 10;"},
-  {"nl": "orders per employee", "sql": "SELECT employees.employee_name, COUNT(orders.order_id) FROM orders JOIN employees ON orders.employee_id = employees.employee_id GROUP BY employees.employee_name;"},
-  {"nl": "sales by category", "sql": "SELECT categories.category_name, SUM(order_items.quantity) FROM order_items JOIN products ON order_items.product_id = products.product_id JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"},
-  {"nl": "revenue by customer", "sql": "SELECT customers.customer_id, SUM(orders.total_amount) FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id;"},
-  {"nl": "number of orders per status", "sql": "SELECT status, COUNT(order_id) FROM orders GROUP BY status;"},
-  {"nl": "products by supplier", "sql": "SELECT suppliers.supplier_name, COUNT(products.product_id) FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id GROUP BY suppliers.supplier_name;"},
-  {"nl": "payment status of orders", "sql": "SELECT orders.order_id, payments.payment_status FROM orders JOIN payments ON orders.order_id = payments.order_id;"},
-  {"nl": "customers who ordered last month", "sql": "SELECT DISTINCT customers.* FROM customers JOIN orders ON customers.customer_id = orders.customer_id WHERE orders.order_date >= date_trunc('month', CURRENT_DATE) - interval '1 month';"},
-  {"nl": "employees in sales department", "sql": "SELECT * FROM employees WHERE department = 'Sales';"},
-  {"nl": "out of stock products", "sql": "SELECT * FROM products WHERE stock = 0;"},
-  {"nl": "products with low stock", "sql": "SELECT * FROM products WHERE stock < 10;"},
-  {"nl": "compare revenue this year vs last year", "sql": "SELECT EXTRACT(YEAR FROM order_date) AS year, SUM(total_amount) FROM orders GROUP BY EXTRACT(YEAR FROM order_date);"}
+ {
+  "nl": "show all customers",
+  "sql": "SELECT * FROM customers;"
+ },
+ {
+  "nl": "list all products",
+  "sql": "SELECT * FROM products;"
+ },
+ {
+  "nl": "show all orders",
+  "sql": "SELECT * FROM orders;"
+ },
+ {
+  "nl": "list all employees",
+  "sql": "SELECT * FROM employees;"
+ },
+ {
+  "nl": "show all suppliers",
+  "sql": "SELECT * FROM suppliers;"
+ },
+ {
+  "nl": "list all categories",
+  "sql": "SELECT * FROM categories;"
+ },
+ {
+  "nl": "show all payments",
+  "sql": "SELECT * FROM payments;"
+ },
+ {
+  "nl": "list all order items",
+  "sql": "SELECT * FROM order_items;"
+ },
+ {
+  "nl": "display all customer records",
+  "sql": "SELECT * FROM customers;"
+ },
+ {
+  "nl": "get the full list of orders",
+  "sql": "SELECT * FROM orders;"
+ },
+ {
+  "nl": "what products do we sell",
+  "sql": "SELECT * FROM products;"
+ },
+ {
+  "nl": "who are our suppliers",
+  "sql": "SELECT * FROM suppliers;"
+ },
+ {
+  "nl": "which payments have been made",
+  "sql": "SELECT * FROM payments;"
+ },
+ {
+  "nl": "who works here",
+  "sql": "SELECT * FROM employees;"
+ },
+ {
+  "nl": "customer names and emails",
+  "sql": "SELECT first_name, last_name, email FROM customers;"
+ },
+ {
+  "nl": "product names and prices",
+  "sql": "SELECT product_name, price FROM products;"
+ },
+ {
+  "nl": "employee names with their departments",
+  "sql": "SELECT employee_name, department FROM employees;"
+ },
+ {
+  "nl": "supplier names and countries",
+  "sql": "SELECT supplier_name, country FROM suppliers;"
+ },
+ {
+  "nl": "category names",
+  "sql": "SELECT category_name FROM categories;"
+ },
+ {
+  "nl": "customer contact details",
+  "sql": "SELECT first_name, last_name, email, phone FROM customers;"
+ },
+ {
+  "nl": "total number of customers",
+  "sql": "SELECT COUNT(*) FROM customers;"
+ },
+ {
+  "nl": "how many products are in the catalog",
+  "sql": "SELECT COUNT(*) FROM products;"
+ },
+ {
+  "nl": "how many orders have been placed",
+  "sql": "SELECT COUNT(*) FROM orders;"
+ },
+ {
+  "nl": "how many employees work here",
+  "sql": "SELECT COUNT(*) FROM employees;"
+ },
+ {
+  "nl": "count all suppliers",
+  "sql": "SELECT COUNT(*) FROM suppliers;"
+ },
+ {
+  "nl": "how many categories exist",
+  "sql": "SELECT COUNT(*) FROM categories;"
+ },
+ {
+  "nl": "number of payments",
+  "sql": "SELECT COUNT(*) FROM payments;"
+ },
+ {
+  "nl": "how many order items are there",
+  "sql": "SELECT COUNT(*) FROM order_items;"
+ },
+ {
+  "nl": "customer count",
+  "sql": "SELECT COUNT(*) FROM customers;"
+ },
+ {
+  "nl": "order count",
+  "sql": "SELECT COUNT(*) FROM orders;"
+ },
+ {
+  "nl": "product count",
+  "sql": "SELECT COUNT(*) FROM products;"
+ },
+ {
+  "nl": "total revenue",
+  "sql": "SELECT SUM(total_amount) FROM orders;"
+ },
+ {
+  "nl": "total sales amount",
+  "sql": "SELECT SUM(total_amount) FROM orders;"
+ },
+ {
+  "nl": "average order value",
+  "sql": "SELECT AVG(total_amount) FROM orders;"
+ },
+ {
+  "nl": "mean order total",
+  "sql": "SELECT AVG(total_amount) FROM orders;"
+ },
+ {
+  "nl": "largest order amount",
+  "sql": "SELECT MAX(total_amount) FROM orders;"
+ },
+ {
+  "nl": "smallest order amount",
+  "sql": "SELECT MIN(total_amount) FROM orders;"
+ },
+ {
+  "nl": "total quantity sold",
+  "sql": "SELECT SUM(quantity) FROM order_items;"
+ },
+ {
+  "nl": "average quantity per order item",
+  "sql": "SELECT AVG(quantity) FROM order_items;"
+ },
+ {
+  "nl": "total payments received",
+  "sql": "SELECT SUM(amount) FROM payments;"
+ },
+ {
+  "nl": "average payment amount",
+  "sql": "SELECT AVG(amount) FROM payments;"
+ },
+ {
+  "nl": "highest payment amount",
+  "sql": "SELECT MAX(amount) FROM payments;"
+ },
+ {
+  "nl": "mean price of products",
+  "sql": "SELECT AVG(price) FROM products;"
+ },
+ {
+  "nl": "price of the most expensive product",
+  "sql": "SELECT MAX(price) FROM products;"
+ },
+ {
+  "nl": "price of the cheapest product",
+  "sql": "SELECT MIN(price) FROM products;"
+ },
+ {
+  "nl": "average product rating",
+  "sql": "SELECT AVG(rating) FROM products;"
+ },
+ {
+  "nl": "total units in stock",
+  "sql": "SELECT SUM(stock) FROM products;"
+ },
+ {
+  "nl": "average stock per product",
+  "sql": "SELECT AVG(stock) FROM products;"
+ },
+ {
+  "nl": "top 5 products by rating",
+  "sql": "SELECT product_name, rating FROM products ORDER BY rating DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 10 products by rating",
+  "sql": "SELECT product_name, rating FROM products ORDER BY rating DESC LIMIT 10;"
+ },
+ {
+  "nl": "highest rated products",
+  "sql": "SELECT product_name, rating FROM products ORDER BY rating DESC LIMIT 10;"
+ },
+ {
+  "nl": "lowest rated products",
+  "sql": "SELECT product_name, rating FROM products ORDER BY rating ASC LIMIT 10;"
+ },
+ {
+  "nl": "worst 5 products by rating",
+  "sql": "SELECT product_name, rating FROM products ORDER BY rating ASC LIMIT 5;"
+ },
+ {
+  "nl": "cheapest products",
+  "sql": "SELECT product_name, price FROM products ORDER BY price ASC LIMIT 10;"
+ },
+ {
+  "nl": "5 cheapest products",
+  "sql": "SELECT product_name, price FROM products ORDER BY price ASC LIMIT 5;"
+ },
+ {
+  "nl": "most expensive products",
+  "sql": "SELECT product_name, price FROM products ORDER BY price DESC LIMIT 10;"
+ },
+ {
+  "nl": "top 5 most expensive products",
+  "sql": "SELECT product_name, price FROM products ORDER BY price DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 10 products by price",
+  "sql": "SELECT product_name, price FROM products ORDER BY price DESC LIMIT 10;"
+ },
+ {
+  "nl": "products with the most stock",
+  "sql": "SELECT product_name, stock FROM products ORDER BY stock DESC LIMIT 10;"
+ },
+ {
+  "nl": "products with the least stock",
+  "sql": "SELECT product_name, stock FROM products ORDER BY stock ASC LIMIT 10;"
+ },
+ {
+  "nl": "top 10 largest orders",
+  "sql": "SELECT * FROM orders ORDER BY total_amount DESC LIMIT 10;"
+ },
+ {
+  "nl": "top 5 orders by total amount",
+  "sql": "SELECT * FROM orders ORDER BY total_amount DESC LIMIT 5;"
+ },
+ {
+  "nl": "smallest 10 orders",
+  "sql": "SELECT * FROM orders ORDER BY total_amount ASC LIMIT 10;"
+ },
+ {
+  "nl": "top 5 largest payments",
+  "sql": "SELECT * FROM payments ORDER BY amount DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 10 customers by spending",
+  "sql": "SELECT customers.customer_id, customers.first_name, customers.last_name, SUM(orders.total_amount) AS total_spent FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id, customers.first_name, customers.last_name ORDER BY total_spent DESC LIMIT 10;"
+ },
+ {
+  "nl": "top 5 customers by number of orders",
+  "sql": "SELECT customers.customer_id, customers.first_name, customers.last_name, COUNT(orders.order_id) AS order_count FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id, customers.first_name, customers.last_name ORDER BY order_count DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 10 best selling products",
+  "sql": "SELECT products.product_name, SUM(order_items.quantity) AS units_sold FROM order_items JOIN products ON order_items.product_id = products.product_id GROUP BY products.product_name ORDER BY units_sold DESC LIMIT 10;"
+ },
+ {
+  "nl": "top 5 employees by orders handled",
+  "sql": "SELECT employees.employee_name, COUNT(orders.order_id) AS orders_handled FROM orders JOIN employees ON orders.employee_id = employees.employee_id GROUP BY employees.employee_name ORDER BY orders_handled DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 5 categories by revenue",
+  "sql": "SELECT categories.category_name, SUM(order_items.quantity * order_items.unit_price) AS revenue FROM order_items JOIN products ON order_items.product_id = products.product_id JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name ORDER BY revenue DESC LIMIT 5;"
+ },
+ {
+  "nl": "top 5 suppliers by number of products",
+  "sql": "SELECT suppliers.supplier_name, COUNT(products.product_id) AS product_count FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id GROUP BY suppliers.supplier_name ORDER BY product_count DESC LIMIT 5;"
+ },
+ {
+  "nl": "number of orders per status",
+  "sql": "SELECT status, COUNT(*) FROM orders GROUP BY status;"
+ },
+ {
+  "nl": "order totals by status",
+  "sql": "SELECT status, SUM(total_amount) FROM orders GROUP BY status;"
+ },
+ {
+  "nl": "employee count per department",
+  "sql": "SELECT department, COUNT(*) FROM employees GROUP BY department;"
+ },
+ {
+  "nl": "how many suppliers in each country",
+  "sql": "SELECT country, COUNT(*) FROM suppliers GROUP BY country;"
+ },
+ {
+  "nl": "customers per state",
+  "sql": "SELECT state, COUNT(*) FROM customers GROUP BY state;"
+ },
+ {
+  "nl": "customers per city",
+  "sql": "SELECT city, COUNT(*) FROM customers GROUP BY city;"
+ },
+ {
+  "nl": "payments per payment method",
+  "sql": "SELECT payment_method, COUNT(*) FROM payments GROUP BY payment_method;"
+ },
+ {
+  "nl": "payment amount by method",
+  "sql": "SELECT payment_method, SUM(amount) FROM payments GROUP BY payment_method;"
+ },
+ {
+  "nl": "payments grouped by status",
+  "sql": "SELECT payment_status, COUNT(*) FROM payments GROUP BY payment_status;"
+ },
+ {
+  "nl": "orders per employee",
+  "sql": "SELECT employees.employee_name, COUNT(orders.order_id) FROM orders JOIN employees ON orders.employee_id = employees.employee_id GROUP BY employees.employee_name;"
+ },
+ {
+  "nl": "revenue by employee",
+  "sql": "SELECT employees.employee_name, SUM(orders.total_amount) FROM orders JOIN employees ON orders.employee_id = employees.employee_id GROUP BY employees.employee_name;"
+ },
+ {
+  "nl": "sales by category",
+  "sql": "SELECT categories.category_name, SUM(order_items.quantity * order_items.unit_price) AS revenue FROM order_items JOIN products ON order_items.product_id = products.product_id JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"
+ },
+ {
+  "nl": "units sold per category",
+  "sql": "SELECT categories.category_name, SUM(order_items.quantity) FROM order_items JOIN products ON order_items.product_id = products.product_id JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"
+ },
+ {
+  "nl": "product count by category",
+  "sql": "SELECT categories.category_name, COUNT(products.product_id) FROM products JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"
+ },
+ {
+  "nl": "mean product price by category",
+  "sql": "SELECT categories.category_name, AVG(products.price) FROM products JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"
+ },
+ {
+  "nl": "average rating per category",
+  "sql": "SELECT categories.category_name, AVG(products.rating) FROM products JOIN categories ON products.category_id = categories.category_id GROUP BY categories.category_name;"
+ },
+ {
+  "nl": "products by supplier",
+  "sql": "SELECT suppliers.supplier_name, COUNT(products.product_id) FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id GROUP BY suppliers.supplier_name;"
+ },
+ {
+  "nl": "products per supplier country",
+  "sql": "SELECT suppliers.country, COUNT(products.product_id) FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id GROUP BY suppliers.country;"
+ },
+ {
+  "nl": "revenue by customer",
+  "sql": "SELECT customers.customer_id, SUM(orders.total_amount) FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id;"
+ },
+ {
+  "nl": "orders per customer",
+  "sql": "SELECT customers.customer_id, COUNT(orders.order_id) FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.customer_id;"
+ },
+ {
+  "nl": "revenue per state",
+  "sql": "SELECT customers.state, SUM(orders.total_amount) FROM orders JOIN customers ON orders.customer_id = customers.customer_id GROUP BY customers.state;"
+ },
+ {
+  "nl": "monthly revenue",
+  "sql": "SELECT date_trunc('month', order_date) AS month, SUM(total_amount) FROM orders GROUP BY month ORDER BY month;"
+ },
+ {
+  "nl": "orders per month",
+  "sql": "SELECT date_trunc('month', order_date) AS month, COUNT(*) FROM orders GROUP BY month ORDER BY month;"
+ },
+ {
+  "nl": "compare revenue this year vs last year",
+  "sql": "SELECT EXTRACT(YEAR FROM order_date) AS year, SUM(total_amount) FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' GROUP BY year ORDER BY year;"
+ },
+ {
+  "nl": "payment status of orders",
+  "sql": "SELECT orders.order_id, payments.payment_status FROM orders JOIN payments ON orders.order_id = payments.order_id;"
+ },
+ {
+  "nl": "orders with status delivered",
+  "sql": "SELECT * FROM orders WHERE LOWER(status) = LOWER('Delivered');"
+ },
+ {
+  "nl": "how many orders are delivered",
+  "sql": "SELECT COUNT(*) FROM orders WHERE LOWER(status) = LOWER('Delivered');"
+ },
+ {
+  "nl": "orders with status shipped",
+  "sql": "SELECT * FROM orders WHERE LOWER(status) = LOWER('Shipped');"
+ },
+ {
+  "nl": "how many orders are shipped",
+  "sql": "SELECT COUNT(*) FROM orders WHERE LOWER(status) = LOWER('Shipped');"
+ },
+ {
+  "nl": "orders with status processing",
+  "sql": "SELECT * FROM orders WHERE LOWER(status) = LOWER('Processing');"
+ },
+ {
+  "nl": "how many orders are processing",
+  "sql": "SELECT COUNT(*) FROM orders WHERE LOWER(status) = LOWER('Processing');"
+ },
+ {
+  "nl": "orders with status cancelled",
+  "sql": "SELECT * FROM orders WHERE LOWER(status) = LOWER('Cancelled');"
+ },
+ {
+  "nl": "how many orders are cancelled",
+  "sql": "SELECT COUNT(*) FROM orders WHERE LOWER(status) = LOWER('Cancelled');"
+ },
+ {
+  "nl": "orders with status pending",
+  "sql": "SELECT * FROM orders WHERE LOWER(status) = LOWER('Pending');"
+ },
+ {
+  "nl": "how many orders are pending",
+  "sql": "SELECT COUNT(*) FROM orders WHERE LOWER(status) = LOWER('Pending');"
+ },
+ {
+  "nl": "employees in finance department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('Finance');"
+ },
+ {
+  "nl": "how many employees work in finance",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('Finance');"
+ },
+ {
+  "nl": "employees in sales department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('Sales');"
+ },
+ {
+  "nl": "how many employees work in sales",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('Sales');"
+ },
+ {
+  "nl": "employees in customer support department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('Customer Support');"
+ },
+ {
+  "nl": "how many employees work in customer support",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('Customer Support');"
+ },
+ {
+  "nl": "employees in logistics department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('Logistics');"
+ },
+ {
+  "nl": "how many employees work in logistics",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('Logistics');"
+ },
+ {
+  "nl": "employees in marketing department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('Marketing');"
+ },
+ {
+  "nl": "how many employees work in marketing",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('Marketing');"
+ },
+ {
+  "nl": "employees in it support department",
+  "sql": "SELECT * FROM employees WHERE LOWER(department) = LOWER('IT Support');"
+ },
+ {
+  "nl": "how many employees work in it support",
+  "sql": "SELECT COUNT(*) FROM employees WHERE LOWER(department) = LOWER('IT Support');"
+ },
+ {
+  "nl": "payments by paypal",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_method) = LOWER('PayPal');"
+ },
+ {
+  "nl": "total amount paid with paypal",
+  "sql": "SELECT SUM(amount) FROM payments WHERE LOWER(payment_method) = LOWER('PayPal');"
+ },
+ {
+  "nl": "payments by debit card",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_method) = LOWER('Debit Card');"
+ },
+ {
+  "nl": "total amount paid with debit card",
+  "sql": "SELECT SUM(amount) FROM payments WHERE LOWER(payment_method) = LOWER('Debit Card');"
+ },
+ {
+  "nl": "payments by credit card",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_method) = LOWER('Credit Card');"
+ },
+ {
+  "nl": "total amount paid with credit card",
+  "sql": "SELECT SUM(amount) FROM payments WHERE LOWER(payment_method) = LOWER('Credit Card');"
+ },
+ {
+  "nl": "payments by bank transfer",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_method) = LOWER('Bank Transfer');"
+ },
+ {
+  "nl": "total amount paid with bank transfer",
+  "sql": "SELECT SUM(amount) FROM payments WHERE LOWER(payment_method) = LOWER('Bank Transfer');"
+ },
+ {
+  "nl": "payments by cash",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_method) = LOWER('Cash');"
+ },
+ {
+  "nl": "total amount paid with cash",
+  "sql": "SELECT SUM(amount) FROM payments WHERE LOWER(payment_method) = LOWER('Cash');"
+ },
+ {
+  "nl": "failed payments",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_status) = LOWER('Failed');"
+ },
+ {
+  "nl": "number of failed payments",
+  "sql": "SELECT COUNT(*) FROM payments WHERE LOWER(payment_status) = LOWER('Failed');"
+ },
+ {
+  "nl": "completed payments",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_status) = LOWER('Completed');"
+ },
+ {
+  "nl": "number of completed payments",
+  "sql": "SELECT COUNT(*) FROM payments WHERE LOWER(payment_status) = LOWER('Completed');"
+ },
+ {
+  "nl": "pending payments",
+  "sql": "SELECT * FROM payments WHERE LOWER(payment_status) = LOWER('Pending');"
+ },
+ {
+  "nl": "number of pending payments",
+  "sql": "SELECT COUNT(*) FROM payments WHERE LOWER(payment_status) = LOWER('Pending');"
+ },
+ {
+  "nl": "suppliers in brazil",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('Brazil');"
+ },
+ {
+  "nl": "suppliers in australia",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('Australia');"
+ },
+ {
+  "nl": "suppliers in uk",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('UK');"
+ },
+ {
+  "nl": "suppliers in germany",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('Germany');"
+ },
+ {
+  "nl": "suppliers in japan",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('Japan');"
+ },
+ {
+  "nl": "suppliers in canada",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('Canada');"
+ },
+ {
+  "nl": "suppliers in china",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('China');"
+ },
+ {
+  "nl": "suppliers in india",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('India');"
+ },
+ {
+  "nl": "suppliers in france",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('France');"
+ },
+ {
+  "nl": "suppliers in usa",
+  "sql": "SELECT * FROM suppliers WHERE LOWER(country) = LOWER('USA');"
+ },
+ {
+  "nl": "customers in india",
+  "sql": "SELECT * FROM customers WHERE LOWER(country) = LOWER('India');"
+ },
+ {
+  "nl": "customers in usa",
+  "sql": "SELECT * FROM customers WHERE LOWER(country) = LOWER('USA');"
+ },
+ {
+  "nl": "products from suppliers in china",
+  "sql": "SELECT products.* FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id WHERE LOWER(suppliers.country) = LOWER('China');"
+ },
+ {
+  "nl": "products in category 5",
+  "sql": "SELECT products.* FROM products JOIN categories ON products.category_id = categories.category_id WHERE LOWER(categories.category_name) = LOWER('Category 5');"
+ },
+ {
+  "nl": "customers in texas",
+  "sql": "SELECT * FROM customers WHERE LOWER(state) = LOWER('TX');"
+ },
+ {
+  "nl": "customers from new york city",
+  "sql": "SELECT * FROM customers WHERE LOWER(city) = LOWER('New York');"
+ },
+ {
+  "nl": "out of stock products",
+  "sql": "SELECT * FROM products WHERE stock = 0;"
+ },
+ {
+  "nl": "products with low stock",
+  "sql": "SELECT * FROM products WHERE stock < 10;"
+ },
+ {
+  "nl": "products with rating above 4",
+  "sql": "SELECT * FROM products WHERE rating > 4;"
+ },
+ {
+  "nl": "products rated below 2",
+  "sql": "SELECT * FROM products WHERE rating < 2;"
+ },
+ {
+  "nl": "products costing more than 100",
+  "sql": "SELECT * FROM products WHERE price > 100;"
+ },
+ {
+  "nl": "products under 50",
+  "sql": "SELECT * FROM products WHERE price < 50;"
+ },
+ {
+  "nl": "orders above 1000",
+  "sql": "SELECT * FROM orders WHERE total_amount > 1000;"
+ },
+ {
+  "nl": "orders over 500",
+  "sql": "SELECT * FROM orders WHERE total_amount > 500;"
+ },
+ {
+  "nl": "payments greater than 200",
+  "sql": "SELECT * FROM payments WHERE amount > 200;"
+ },
+ {
+  "nl": "order items with quantity over 5",
+  "sql": "SELECT * FROM order_items WHERE quantity > 5;"
+ },
+ {
+  "nl": "orders today",
+  "sql": "SELECT * FROM orders WHERE order_date >= CURRENT_DATE;"
+ },
+ {
+  "nl": "orders yesterday",
+  "sql": "SELECT * FROM orders WHERE order_date >= CURRENT_DATE - INTERVAL '1 day' AND order_date < CURRENT_DATE;"
+ },
+ {
+  "nl": "orders this week",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('week', CURRENT_DATE);"
+ },
+ {
+  "nl": "orders last week",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('week', CURRENT_DATE) - INTERVAL '1 week' AND order_date < date_trunc('week', CURRENT_DATE);"
+ },
+ {
+  "nl": "orders this month",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "orders last month",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "orders this year",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "orders last year",
+  "sql": "SELECT * FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' AND order_date < date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "total revenue this month",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "number of orders this month",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "payments this month",
+  "sql": "SELECT * FROM payments WHERE payment_date >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "new customers this month",
+  "sql": "SELECT * FROM customers WHERE created_at >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "total revenue last month",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "number of orders last month",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "payments last month",
+  "sql": "SELECT * FROM payments WHERE payment_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND payment_date < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "new customers last month",
+  "sql": "SELECT * FROM customers WHERE created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND created_at < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "total revenue this year",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "number of orders this year",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "payments this year",
+  "sql": "SELECT * FROM payments WHERE payment_date >= date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "new customers this year",
+  "sql": "SELECT * FROM customers WHERE created_at >= date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "total revenue last year",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' AND order_date < date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "number of orders last year",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' AND order_date < date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "payments last year",
+  "sql": "SELECT * FROM payments WHERE payment_date >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' AND payment_date < date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "new customers last year",
+  "sql": "SELECT * FROM customers WHERE created_at >= date_trunc('year', CURRENT_DATE) - INTERVAL '1 year' AND created_at < date_trunc('year', CURRENT_DATE);"
+ },
+ {
+  "nl": "customers who ordered last month",
+  "sql": "SELECT DISTINCT customers.* FROM customers JOIN orders ON customers.customer_id = orders.customer_id WHERE orders.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND orders.order_date < date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "customers who ordered this month",
+  "sql": "SELECT DISTINCT customers.* FROM customers JOIN orders ON customers.customer_id = orders.customer_id WHERE orders.order_date >= date_trunc('month', CURRENT_DATE);"
+ },
+ {
+  "nl": "most recent orders",
+  "sql": "SELECT * FROM orders ORDER BY order_date DESC LIMIT 10;"
+ },
+ {
+  "nl": "latest payments",
+  "sql": "SELECT * FROM payments ORDER BY payment_date DESC LIMIT 10;"
+ },
+ {
+  "nl": "newest customers",
+  "sql": "SELECT * FROM customers ORDER BY created_at DESC LIMIT 10;"
+ },
+ {
+  "nl": "orders with customer names",
+  "sql": "SELECT orders.order_id, customers.first_name, customers.last_name, orders.order_date, orders.total_amount FROM orders JOIN customers ON orders.customer_id = customers.customer_id;"
+ },
+ {
+  "nl": "products with their category names",
+  "sql": "SELECT products.product_name, categories.category_name FROM products JOIN categories ON products.category_id = categories.category_id;"
+ },
+ {
+  "nl": "products with their supplier names",
+  "sql": "SELECT products.product_name, suppliers.supplier_name FROM products JOIN suppliers ON products.supplier_id = suppliers.supplier_id;"
+ },
+ {
+  "nl": "orders and the employee who handled them",
+  "sql": "SELECT orders.order_id, employees.employee_name FROM orders JOIN employees ON orders.employee_id = employees.employee_id;"
+ },
+ {
+  "nl": "order items with product names",
+  "sql": "SELECT order_items.order_id, products.product_name, order_items.quantity, order_items.unit_price FROM order_items JOIN products ON order_items.product_id = products.product_id;"
+ },
+ {
+  "nl": "orders with their payment method",
+  "sql": "SELECT orders.order_id, payments.payment_method, payments.amount FROM orders JOIN payments ON orders.order_id = payments.order_id;"
+ },
+ {
+  "nl": "customers who have never ordered",
+  "sql": "SELECT customers.* FROM customers LEFT JOIN orders ON customers.customer_id = orders.customer_id WHERE orders.order_id IS NULL;"
+ },
+ {
+  "nl": "products that were never ordered",
+  "sql": "SELECT products.* FROM products LEFT JOIN order_items ON products.product_id = order_items.product_id WHERE order_items.order_item_id IS NULL;"
+ },
+ {
+  "nl": "orders without a payment",
+  "sql": "SELECT orders.* FROM orders LEFT JOIN payments ON orders.order_id = payments.order_id WHERE payments.payment_id IS NULL;"
+ }
 ]

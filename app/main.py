@@ -94,7 +94,7 @@ def _build_query_service_sync() -> QueryService:
     qdrant_client = get_qdrant_client()
     try:
         count = warm_cache(client=qdrant_client)
-        logger.info(f"[lazy-init] cache ready ({count} points) in {(time.perf_counter()-t)*1000:.0f}ms")
+        logger.info(f"[lazy-init] cache ready ({count} new seeds upserted) in {(time.perf_counter()-t)*1000:.0f}ms")
     except Exception as e:
         logger.warning(f"[lazy-init] cache warm failed (non-fatal): {e}")
 

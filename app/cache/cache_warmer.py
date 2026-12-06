@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -41,17 +42,23 @@ def get_qdrant_client(location: Optional[str] = None) -> QdrantClient:
     return QdrantClient(location=":memory:")
 
 
+def seed_point_id(nl: str) -> str:
+    """Deterministic id per seed question, so re-warming is an idempotent upsert."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "seed:" + nl.lower().strip()))
+
+
 def warm_cache(client: QdrantClient = None, seed_path: Path = SEED_PATH, force: bool = False) -> int:
+    """
+    Upserts every seed whose id is not in the collection yet and returns how many it upserted.
+    Points learned from LLM answers live in the same collection, so the point count says
+    nothing about which seeds are present -- each seed id is checked instead.
+    force=True re-embeds and upserts every seed.
+    """
     client = client or get_qdrant_client()
     name = collection_name()
 
     with open(seed_path, "r", encoding="utf-8") as f:
         pairs = json.load(f)
-
-    if not force and client.collection_exists(name):
-        existing_count = client.count(collection_name=name).count
-        if existing_count >= len(pairs):
-            return existing_count  # already warmed from a previous run -- skip re-embedding
 
     if not client.collection_exists(name):
         client.create_collection(
@@ -59,13 +66,24 @@ def warm_cache(client: QdrantClient = None, seed_path: Path = SEED_PATH, force: 
             vectors_config=VectorParams(size=embedding_dim(), distance=Distance.COSINE),
         )
 
-    embeddings = embed([p["nl"] for p in pairs])
-    points = [PointStruct(id=i, vector=embeddings[i], payload=pairs[i]) for i in range(len(pairs))]
+    ids = [seed_point_id(p["nl"]) for p in pairs]
+    if force:
+        missing = list(range(len(pairs)))
+    else:
+        present = {str(point.id) for point in client.retrieve(collection_name=name, ids=ids,
+                                                               with_payload=False, with_vectors=False)}
+        missing = [i for i, point_id in enumerate(ids) if point_id not in present]
+    if not missing:
+        return 0
+
+    embeddings = embed([pairs[i]["nl"] for i in missing])
+    points = [PointStruct(id=ids[i], vector=vector, payload={"nl": pairs[i]["nl"], "sql": pairs[i]["sql"]})
+              for i, vector in zip(missing, embeddings)]
     client.upsert(collection_name=name, points=points)
     return len(points)
 
 
 if __name__ == "__main__":
     _client = get_qdrant_client()
-    print(f"Warmed cache with {warm_cache(client=_client)} seed pairs.")
+    print(f"Upserted {warm_cache(client=_client)} new seed pairs.")
     _client.close()
