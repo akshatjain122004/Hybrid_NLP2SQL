@@ -26,10 +26,11 @@ EARLY_EXIT_SOURCES = ("rejected", "unsupported", "llm_unavailable")
 
 
 class QueryService:
-    def __init__(self, router, qdrant_client, db_engine):
+    def __init__(self, router, qdrant_client, db_engine, readonly_engine):
         self.router = router
         self.qdrant_client = qdrant_client
-        self.db_engine = db_engine
+        self.db_engine = db_engine              # owner role: query_logs / review_queue only
+        self.readonly_engine = readonly_engine  # user-driven SQL runs here
 
     def process(self, raw_query: str) -> dict:
         t0 = time.perf_counter()
@@ -60,7 +61,7 @@ class QueryService:
                     "confidence": confidence, "error": error_msg, "tokens": tokens}
 
         t = time.perf_counter()
-        execution = execute_query(sql, engine=self.db_engine)
+        execution = execute_query(sql, engine=self.readonly_engine)
         logger.info(f"[execute] {(time.perf_counter()-t)*1000:.1f}ms rows={execution['row_count']} success={execution['success']}")
 
         return {"early_exit": False, "validation_failed": False, "sql": sql, "source": source,
@@ -93,7 +94,7 @@ def _build_query_service_sync() -> QueryService:
     ensure_review_table(db_engine)
     logger.info(f"[lazy-init] DB engine + tables ready in {(time.perf_counter()-t)*1000:.0f}ms")
 
-    return QueryService(router, qdrant_client, db_engine)
+    return QueryService(router, qdrant_client, db_engine, readonly_engine=db_engine)  # Task 5: real read-only engine
 
 
 _init_lock = asyncio.Lock()
@@ -117,6 +118,9 @@ async def lifespan(app: FastAPI):
     app.state.query_service = None
     logger.info("[startup] app ready, port binding immediately -- heavy init deferred to first request")
     yield
+    service = app.state.query_service
+    if service is not None:
+        service.qdrant_client.close()  # releases the embedded-mode folder lock
 
 
 app = FastAPI(title="Hybrid NL2SQL API", lifespan=lifespan)

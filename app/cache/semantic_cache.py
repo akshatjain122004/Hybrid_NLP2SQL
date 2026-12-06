@@ -1,60 +1,74 @@
+"""
+Semantic cache lookups/inserts. The cache is an optimisation, never a dependency:
+any Qdrant failure is logged and treated as a miss (lookup) or a no-op (insert),
+so /query keeps answering through the compiler/LLM path.
+"""
+import logging
 import re
 import uuid
+from typing import Optional
 
-from qdrant_client.models import PointStruct
+from qdrant_client.models import Distance, PointStruct, VectorParams
 
-from app.cache.cache_warmer import get_qdrant_client, COLLECTION_NAME
-from app.cache.embeddings import embed_one
+from app.cache.cache_warmer import collection_name, get_qdrant_client
+from app.cache.embeddings import embed_one, embedding_dim
+from app.config import get_settings
+
+logger = logging.getLogger("nl2sql.cache")
+
+
+def _miss(score: float = 0.0, error: Optional[str] = None) -> dict:
+    return {"hit": False, "score": score, "sql": None, "matched_query": None, "error": error}
 
 
 def _extract_numbers(text: str) -> set:
     return set(re.findall(r"\d+", text))
 
 
-def check_cache(query: str, client=None, threshold: float = 0.92) -> dict:
-    """Returns {"hit": bool, "score": float, "sql": str|None, "matched_query": str|None}"""
-    client = client or get_qdrant_client()
-    vector = embed_one(query)
+def check_cache(query: str, client=None, threshold: Optional[float] = None) -> dict:
+    """Returns {"hit", "score", "sql", "matched_query", "error"}; never raises."""
+    threshold = get_settings().cache_threshold if threshold is None else threshold
+    try:
+        client = client or get_qdrant_client()
+        response = client.query_points(collection_name=collection_name(), query=embed_one(query), limit=1)
+    except Exception as e:
+        logger.warning(f"[cache] lookup failed, treating as miss: {e}")
+        return _miss(error=str(e))
 
-    response = client.query_points(
-        collection_name=COLLECTION_NAME, query=vector, limit=1
-    )
-    results = response.points
-    if not results:
-        return {"hit": False, "score": 0.0, "sql": None, "matched_query": None}
+    if not response.points:
+        return _miss()
 
-    top = results[0]
+    top = response.points[0]
     if top.score < threshold:
-        return {"hit": False, "score": top.score, "sql": None, "matched_query": None}
+        return _miss(score=top.score)
 
     # Embeddings weight numeric literals weakly -- "40%" vs "10%" can score as
     # near-identical even though they change the query's meaning entirely.
-    # Explicit guard: if the numbers present in the two queries differ, it's not
-    # a real match regardless of how high the embedding similarity scored.
     if _extract_numbers(query) != _extract_numbers(top.payload["nl"]):
-        return {"hit": False, "score": top.score, "sql": None, "matched_query": None}
+        return _miss(score=top.score)
 
-    return {
-        "hit": True,
-        "score": top.score,
-        "sql": top.payload["sql"],
-        "matched_query": top.payload["nl"],
-    }
+    return {"hit": True, "score": top.score, "sql": top.payload["sql"],
+            "matched_query": top.payload["nl"], "error": None}
 
 
-def add_to_cache(nl_query: str, sql: str, client=None):
+def add_to_cache(nl_query: str, sql: str, client=None) -> bool:
     """
-    Writes a new (query, sql) pair into the semantic cache -- called after a
-    successful LLM fallback, so the next time someone asks something close to
-    this, it hits the cache instead of calling the LLM again.
-
-    Uses a UUID instead of an incrementing int ID, since cache_warmer.py's seed
-    pairs already occupy IDs 0..N-1 -- a UUID guarantees no collision with those
-    or with other dynamically-added entries, without needing to track a counter.
+    Writes a (query, sql) pair -- called after a successful LLM fallback so the next
+    similar question hits the cache instead of the LLM. UUID ids never collide with
+    the seed pairs' integer ids. Returns False (and logs) on any failure.
     """
-    client = client or get_qdrant_client()
-    vector = embed_one(nl_query)
-    point = PointStruct(
-        id=str(uuid.uuid4()), vector=vector, payload={"nl": nl_query, "sql": sql}
-    )
-    client.upsert(collection_name=COLLECTION_NAME, points=[point])
+    try:
+        client = client or get_qdrant_client()
+        name = collection_name()
+        if not client.collection_exists(name):
+            client.create_collection(
+                collection_name=name,
+                vectors_config=VectorParams(size=embedding_dim(), distance=Distance.COSINE),
+            )
+        point = PointStruct(id=str(uuid.uuid4()), vector=embed_one(nl_query),
+                            payload={"nl": nl_query, "sql": sql})
+        client.upsert(collection_name=name, points=[point])
+        return True
+    except Exception as e:
+        logger.warning(f"[cache] insert failed (non-fatal): {e}")
+        return False
