@@ -90,3 +90,154 @@ def test_clean_llm_sql_drops_trailing_prose():
 
 def test_clean_llm_sql_keeps_not_supported():
     assert _clean_llm_sql("NOT_SUPPORTED") == "NOT_SUPPORTED"
+
+
+# --- Task B4: aggregates, lower-case values, superlatives, grounded columns -----------
+
+def _run(router, query):
+    state = router.invoke({"raw_query": query})
+    return state, " ".join((state.get("sql") or "").split())
+
+
+@pytest.mark.parametrize("query, table", [
+    ("how many orders are there", "orders"),
+    ("how many customers do we have", "customers"),
+    ("count the products", "products"),
+    ("number of employees", "employees"),
+    ("how many suppliers are there", "suppliers"),
+])
+def test_count_questions_compile_to_count_star(offline_router, query, table):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert "COUNT(*)" in sql
+    assert f"FROM {table}" in sql
+    assert "JOIN" not in sql
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("average order amount", "AVG(orders.total_amount)"),
+    ("total amount of all orders", "SUM(orders.total_amount)"),
+    ("average product price", "AVG(products.price)"),
+    ("sum of all payment amounts", "SUM(payments.amount)"),
+    ("maximum product price", "MAX(products.price)"),
+])
+def test_aggregate_functions(offline_router, query, expected):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert expected in sql
+    assert "JOIN" not in sql
+
+
+@pytest.mark.parametrize("query, condition", [
+    ("shipped orders", "LOWER(orders.status) = LOWER('shipped')"),
+    ("show orders that were cancelled", "LOWER(orders.status) = LOWER('cancelled')"),
+    ("list pending orders", "LOWER(orders.status) = LOWER('pending')"),
+    ("payments that failed", "LOWER(payments.payment_status) = LOWER('failed')"),
+    ("payments made by credit card", "LOWER(payments.payment_method) = LOWER('credit card')"),
+    ("show employees in sales department", "LOWER(employees.department) = LOWER('sales')"),
+])
+def test_lower_case_categorical_values(offline_router, query, condition):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert condition in sql
+    assert "JOIN" not in sql  # "sales" must not drag in the orders table
+
+
+def test_total_sales_by_category_is_not_a_department_filter(offline_router):
+    state, sql = _run(offline_router, "total sales by category")
+    assert state["source"] == "compiled"
+    assert "department" not in sql
+    assert "GROUP BY categories.category_name" in sql
+    assert "SUM(order_items.quantity * order_items.unit_price)" in sql  # line revenue, not order totals
+
+
+@pytest.mark.parametrize("query, order", [
+    ("top 3 cheapest products", "ORDER BY products.price ASC LIMIT 3"),
+    ("10 most expensive products", "ORDER BY products.price DESC LIMIT 10"),
+    ("top 5 best rated products", "ORDER BY products.rating DESC LIMIT 5"),
+    ("5 worst rated products", "ORDER BY products.rating ASC LIMIT 5"),
+    ("5 biggest orders by amount", "ORDER BY orders.total_amount DESC LIMIT 5"),
+])
+def test_superlatives_pick_column_and_direction(offline_router, query, order):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled"
+    assert order in sql
+
+
+def test_numeric_comparison_is_a_filter_not_a_limit(offline_router):
+    """Found in B4: compiled to ORDER BY price DESC LIMIT 500 at confidence 0.96."""
+    state, sql = _run(offline_router, "products priced above 500")
+    assert state["source"] == "compiled"
+    assert "products.price > 500" in sql
+    assert "LIMIT" not in sql
+
+
+@pytest.mark.parametrize("query, group_col, agg", [
+    ("count of orders by status", "orders.status", "COUNT(*)"),
+    ("number of employees in each department", "employees.department", "COUNT(*)"),
+    ("number of suppliers per country", "suppliers.country", "COUNT(*)"),
+    ("average product price per category", "categories.category_name", "AVG(products.price)"),
+])
+def test_group_by_questions(offline_router, query, group_col, agg):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert f"GROUP BY {group_col}" in sql
+    assert agg in sql
+    assert "customers" not in sql  # "country" used to link customers.country
+
+
+@pytest.mark.parametrize("query, table", [
+    ("orders placed last month", "orders.order_date"),
+    ("payments received this month", "payments.payment_date"),
+    ("customers who signed up this year", "customers.created_at"),
+])
+def test_date_questions_are_filters(offline_router, query, table):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert f"{table} BETWEEN" in sql
+
+
+def test_name_column_links_only_mentioned_table(offline_router):
+    state, sql = _run(offline_router, "list every employee name and department")
+    assert state["source"] == "compiled"
+    assert "products" not in sql and "suppliers" not in sql and "categories" not in sql
+
+
+# Found on unseen questions after the first B4 pass: compiled confidently, but wrong.
+
+@pytest.mark.parametrize("query, must, must_not", [
+    ("average payment amount by payment method",
+     ["GROUP BY payments.payment_method", "AVG(payments.amount)"], ["payment_id"]),
+    ("total stock of all products", ["SUM(products.stock)"], ["orders"]),
+    ("what is the total quantity sold", ["SUM(order_items.quantity)"], ["total_amount"]),
+    ("orders with total amount above 900", ["orders.total_amount > 900"], ["SUM("]),
+    ("cheapest 3 products in category 5",
+     ["LOWER(categories.category_name) = LOWER('category 5')", "ORDER BY products.price ASC", "LIMIT 3"], []),
+    ("most recent 5 orders", ["ORDER BY orders.order_date DESC", "LIMIT 5"], ["total_amount DESC"]),
+    ("top 10 customers by total spending",
+     ["SUM(orders.total_amount)", "GROUP BY customers.customer_id", "DESC LIMIT 10"], []),
+    ("top selling products", ["SUM(order_items.quantity)", "GROUP BY products.product_name"], ["rating"]),
+])
+def test_unseen_questions_compile_correctly(offline_router, query, must, must_not):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    for part in must:
+        assert part in sql, sql
+    for part in must_not:
+        assert part not in sql, sql
+
+
+@pytest.mark.parametrize("query, must, must_not", [
+    ("total payments by status", ["GROUP BY payments.payment_status", "SUM(payments.amount)"], ["orders"]),
+    ("top 3 categories by number of products",
+     ["GROUP BY categories.category_name", "COUNT(*)", "DESC LIMIT 3"], []),
+    ("top 5 suppliers by products", ["GROUP BY suppliers.supplier_name", "COUNT(*)", "DESC LIMIT 5"], []),
+    ("show customers", ["SELECT * FROM customers"], []),
+])
+def test_second_holdout_questions(offline_router, query, must, must_not):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    for part in must:
+        assert part in sql, sql
+    for part in must_not:
+        assert part not in sql, sql

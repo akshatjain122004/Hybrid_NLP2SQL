@@ -58,5 +58,17 @@
   {"id": "comparison_revenue_per_customer", "intent": "comparison", "tables": ["customers", "orders"],
    "sql": "SELECT {select} FROM orders JOIN customers ON orders.customer_id = customers.customer_id{where_clause}{group_by_clause};",
    "default_group_by": ["customers.customer_id"],
-   "default_aggregation": "SUM", "default_aggregation_column": "orders.total_amount"}
+   "default_aggregation": "SUM", "default_aggregation_column": "orders.total_amount"},
+  {"id": "agg_customers", "intent": "aggregation", "tables": ["customers"],
+   "sql": "SELECT {select} FROM customers{where_clause};",
+   "default_aggregation": "COUNT", "default_aggregation_column": "*"},
+  {"id": "agg_products", "intent": "aggregation", "tables": ["products"],
+   "sql": "SELECT {select} FROM products{where_clause};",
+   "default_aggregation": "COUNT", "default_aggregation_column": "*"},
+  {"id": "agg_employees", "intent": "aggregation", "tables": ["employees"],
+   "sql": "SELECT {select} FROM employees{where_clause};",
+   "default_aggregation": "COUNT", "default_aggregation_column": "*"},
+  {"id": "agg_suppliers", "intent": "aggregation", "tables": ["suppliers"],
+   "sql": "SELECT {select} FROM suppliers{where_clause};",
+   "default_aggregation": "COUNT", "default_aggregation_column": "*"}
 ]

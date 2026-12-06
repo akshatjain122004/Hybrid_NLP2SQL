@@ -480,3 +480,41 @@ def test_cache_learns_from_llm_fallback():
     result = check_cache(query, client=engine, threshold=0.90)
     assert result["hit"] is True
     assert result["matched_query"] == query
+
+# --- Task B4: aggregation keyword extraction ------------------------------------------
+
+@pytest.mark.parametrize("text, agg", [
+    ("how many orders are there", "COUNT"),
+    ("count the products", "COUNT"),
+    ("number of employees", "COUNT"),
+    ("total number of customers", "COUNT"),  # COUNT words beat "total"
+    ("total revenue", "SUM"),
+    ("sum of payments", "SUM"),
+    ("average order value", "AVG"),
+    ("mean price", "AVG"),
+    ("maximum product price", "MAX"),
+    ("min price", "MIN"),
+    ("show all customers", None),
+    ("customers by country", None),  # "country" contains "count" -- whole words only
+])
+def test_extract_aggregation(text, agg):
+    assert extract_entities(text)["aggregation"] == agg
+
+
+def test_extract_numeric_comparison():
+    assert extract_entities("products priced above 500")["comparisons"] == [(">", 500)]
+    assert extract_entities("orders under 20.5")["comparisons"] == [("<", 20.5)]
+    assert extract_entities("top 5 products")["comparisons"] == []
+
+
+def test_extract_order_hint():
+    assert extract_entities("top 3 cheapest products")["order_hint"] == ("price", "ASC")
+    assert extract_entities("most expensive products")["order_hint"] == ("price", "DESC")
+    assert extract_entities("best rated products")["order_hint"] == ("rating", "DESC")
+    assert extract_entities("lowest rated products")["order_hint"] == ("rating", "ASC")
+    assert extract_entities("show all products")["order_hint"] is None
+
+
+@pytest.mark.parametrize("table", ["customers", "products", "employees", "suppliers"])
+def test_count_templates_render_count_star(table):
+    assert compile_via_template("aggregation", {}, {table: []}) == f"SELECT COUNT(*) FROM {table};"

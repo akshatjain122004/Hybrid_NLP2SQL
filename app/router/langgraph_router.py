@@ -10,6 +10,10 @@ from app.pipeline.schema_linker import SchemaLinker, to_schema_links
 from app.pipeline.intent_classifier import classify_intent
 from app.pipeline.entity_extractor import extract_entities
 from app.pipeline.template_engine import compile_via_template
+from app.pipeline.query_rules import (
+    LINE_REVENUE, display_columns, drop_aggregate_words, drop_value_words, find_categorical_filters,
+    ground_links, hint_table, hinted_order_column, measure_column, refine_intent, resolve_group_column,
+)
 from app.pipeline.ir_builder import build_ir
 from app.pipeline.sql_compiler import compile_sql
 from app.router.confidence_scorer import score_confidence
@@ -73,31 +77,86 @@ def pick_order_column(schema_links: dict, schema: dict) -> Optional[str]:
     return None
 
 
-def translate_entities(intent: str, raw_entities: dict, schema_links: dict, schema: dict) -> dict:
+def translate_entities(intent: str, raw_entities: dict, schema_links: dict, schema: dict,
+                       categorical_filters: Optional[list] = None, group_column: Optional[str] = None) -> dict:
     entities = {}
+    where = []
 
     if raw_entities.get("date_range"):
         date_col = _find_date_column(schema_links, schema)
         if date_col:
-            entities.setdefault("where", []).append({
-                "column": date_col, "operator": "BETWEEN", "value": raw_entities["date_range"],
-            })
+            where.append({"column": date_col, "operator": "BETWEEN", "value": raw_entities["date_range"]})
 
+    for f in categorical_filters or []:
+        where.append({"column": f["column"], "operator": "=", "value": f["value"]})
     for proper_noun in raw_entities.get("proper_nouns", []):
         match = _find_categorical_column(proper_noun, schema_links, schema)
-        if match:
-            column, value = match
-            entities.setdefault("where", []).append({"column": column, "operator": "=", "value": value})
+        if match and all(w["column"] != match[0] for w in where):
+            where.append({"column": match[0], "operator": "=", "value": match[1]})
+
+    comparisons = raw_entities.get("comparisons", [])
+    if comparisons:
+        column = measure_column(schema_links, schema)
+        if column:
+            where.extend({"column": column, "operator": op, "value": value} for op, value in comparisons)
+
+    if where:
+        entities["where"] = where
 
     if intent == "top_n":
-        if raw_entities.get("numbers"):
-            entities["limit"] = raw_entities["numbers"][0]
-        entities["order_dir"] = raw_entities.get("order_dir") or "DESC"
-        order_col = pick_order_column(schema_links, schema)
+        compared = {v for _, v in comparisons}
+        limits = [n for n in raw_entities.get("numbers", []) if n not in compared]
+        if limits:
+            entities["limit"] = limits[0]
+        hint = raw_entities.get("order_hint")
+        hinted = hinted_order_column(hint, schema_links, schema)
+        order_col = hinted or pick_order_column(schema_links, schema)
         if order_col:
             entities["order_by"] = order_col
+        entities["order_dir"] = hint[1] if hinted else (raw_entities.get("order_dir") or "DESC")
+        subject = next(iter(schema_links), None)
+        if not order_col and subject and len(schema_links) > 1:
+            # "top 3 categories by number of products": rank the subject by its related rows
+            entities["group_by"] = display_columns(subject)
+            entities["aggregation"] = "COUNT"
+            entities["aggregation_column"] = "*"
+        elif order_col and subject and order_col.split(".")[0] != subject:
+            # "top 10 customers by spending": rank the subject by an aggregate of the related table
+            agg = "COUNT" if raw_entities.get("aggregation") == "COUNT" else "SUM"
+            entities["group_by"] = display_columns(subject)
+            entities["aggregation"] = agg
+            entities["aggregation_column"] = "*" if agg == "COUNT" else order_col
+
+    elif intent == "aggregation" and raw_entities.get("aggregation"):
+        agg = raw_entities["aggregation"]
+        entities["aggregation"] = agg
+        column = "*" if agg == "COUNT" else measure_column(schema_links, schema)
+        if column:
+            entities["aggregation_column"] = column
+
+    elif intent in ("group_by", "comparison") and group_column:
+        agg = raw_entities.get("aggregation") or "COUNT"
+        entities["group_by"] = [group_column]
+        entities["aggregation"] = agg
+        column = "*" if agg == "COUNT" else measure_column(schema_links, schema, exclude=group_column)
+        if column:
+            entities["aggregation_column"] = column
 
     return entities
+
+
+def _use_line_revenue(entities: dict, schema_links: dict) -> dict:
+    """Sales per category/product come from order_items, not from repeated order totals."""
+    group_table = entities["group_by"][0].split(".")[0]
+    if (entities.get("aggregation") == "SUM" and entities.get("aggregation_column") == "orders.total_amount"
+            and group_table in ("categories", "products")):
+        entities["aggregation_column"] = LINE_REVENUE
+        keep = {w["column"].split(".")[0] for w in entities.get("where", [])}
+        links = {t: c for t, c in schema_links.items() if t != "orders" or "orders" in keep}
+        for table in (group_table, "products", "order_items"):
+            links.setdefault(table, [])
+        return links
+    return schema_links
 
 
 def _build_deps():
@@ -111,18 +170,47 @@ def _build_deps():
 
 def preprocess_node(state, deps):
     raw = state["raw_query"]
+    schema = deps["linker"].schema
     normalized = deps["normalizer"].normalize(raw)
     tokens = deps["tokenizer"].tokenize(normalized)
-    linked = deps["linker"].link_schema(tokens)
+    linked = drop_aggregate_words(ground_links(deps["linker"].link_schema(tokens), schema), schema)
     schema_links = to_schema_links(linked)
-    intent_result = classify_intent(raw)
+
+    filters = find_categorical_filters(normalized, schema_links, schema)
+    if filters:
+        linked = drop_value_words(linked, filters)
+        schema_links = to_schema_links(linked)
+        for f in filters:
+            schema_links.setdefault(f["column"].split(".")[0], [])
+
     raw_entities = extract_entities(raw)
-    entities = translate_entities(intent_result["intent"], raw_entities, schema_links, deps["linker"].schema)
+    group_column = (resolve_group_column(normalized, schema_links, schema, deps["linker"])
+                    if raw_entities.get("aggregation") and schema_links else None)
+    intent_result = classify_intent(raw)
+    intent, intent_confidence = refine_intent(intent_result["intent"], intent_result["confidence"],
+                                              raw_entities, normalized, bool(filters), group_column,
+                                              schema_links)
+    if intent == "group_by" and group_column:
+        schema_links.setdefault(group_column.split(".")[0], [])
+    if intent == "top_n":
+        extra = hint_table(raw_entities.get("order_hint"), schema_links, schema)
+        if extra:
+            schema_links.setdefault(extra, [])
+
+    entities = translate_entities(intent, raw_entities, schema_links, schema,
+                                  categorical_filters=filters, group_column=group_column)
+    if intent == "group_by" and entities.get("group_by"):
+        schema_links = _use_line_revenue(entities, schema_links)
+    if intent in ("filter", "lookup") and entities.get("where"):
+        # the filter column is a condition, not what the user asked to see
+        filtered = {w["column"] for w in entities["where"]}
+        schema_links = {t: [c for c in cols if f"{t}.{c}" not in filtered] for t, cols in schema_links.items()}
+
     return {
         **state,
         "schema_links": schema_links,
-        "intent": intent_result["intent"],
-        "intent_confidence": intent_result["confidence"],
+        "intent": intent,
+        "intent_confidence": intent_confidence,
         "entities": entities,
         "_linked": linked,
     }

@@ -59,6 +59,17 @@ def build_ir(intent: str, entities: dict, schema_links: dict, graph) -> IR:
         ir.aggregation = entities.get("aggregation", "COUNT")
         ir.select = ir.group_by + [f"{ir.aggregation}({agg_col})"]
 
+    elif intent == "top_n" and entities.get("group_by"):
+        # rank a table by an aggregate of a related one: top customers by SUM(orders.total_amount)
+        ir.group_by = entities["group_by"]
+        ir.aggregation = entities.get("aggregation", "SUM")
+        agg_col = entities.get("aggregation_column", "*")
+        alias = ir.aggregation.lower() if agg_col == "*" else f"{ir.aggregation.lower()}_{agg_col.split('.')[-1]}"
+        ir.select = ir.group_by + [f"{ir.aggregation}({agg_col}) AS {alias}"]
+        ir.order_by = alias
+        ir.order_dir = entities.get("order_dir", "DESC")
+        ir.limit = entities.get("limit", 10)
+
     elif intent == "top_n":
         ir.select = linked_columns or ["*"]
         ir.order_by = entities.get("order_by")

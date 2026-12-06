@@ -45,9 +45,9 @@ def test_eval_never_calls_network(monkeypatch, seeded_cache):
     try:
         llm = RecordingLLM()
         router = build_router(llm_client=llm)
-        # went to the LLM in the 2026-12-06 baseline; must reach RecordingLLM, never OpenAI
-        report = run_eval([{"q": "payments made by credit card", "expect_tables": ["payments"],
-                            "category": "filter_other"}], router, None)
+        # still goes to the LLM after B4 (no month grouping); must reach RecordingLLM, never OpenAI
+        report = run_eval([{"q": "revenue per month", "expect_tables": ["orders"],
+                            "category": "group_by"}], router, None)
         assert isinstance(llm.calls, int)
         assert sum(report["by_source"].values()) == 1
         assert "llm_unavailable" not in report["by_source"]
@@ -94,3 +94,14 @@ def test_probe_set_shape():
     for c in categories:
         assert sum(p["category"] == c for p in probes) >= 4, c
     assert {p["category"] for p in probes} <= categories
+
+
+def test_bypass_target(eval_router, seeded_cache):
+    """Spec R6: >= 80% of answerable probe questions skip the LLM, >= 90% use the right tables."""
+    from app.eval.bypass import load_probes
+    router, _ = eval_router
+    report = run_eval(load_probes(), router, seeded_cache)
+    assert report["bypass_rate"] >= 0.80, report["failures"]
+    assert report["table_accuracy"] >= 0.90, report["failures"]
+    wrong_kind = [f for f in report["failures"] if f["category"] in ("write", "nonsense")]
+    assert not wrong_kind, wrong_kind

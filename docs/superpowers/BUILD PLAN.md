@@ -438,19 +438,19 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
   - `find_categorical_filters(normalized_query: str, schema_links: dict, schema: dict) -> list[dict]`. It matches known values whole-word, longest first, only for tables in `schema_links`. Values in `AMBIGUOUS_VALUES = frozenset({"sales"})` match only when their column name (e.g. "department") also appears in the query. Results are merged with the proper-noun filters, without duplicate columns.
   - `templates.json` adds `agg_customers`, `agg_products`, `agg_employees` and `agg_suppliers`, each with `default_aggregation: "COUNT"` and `default_aggregation_column: "*"`. `fill_template` renders `COUNT(*)` for the `*` column.
 
-- [ ] **Step 1: Write the failing tests** (router with fake LLM):
+- [x] **Step 1: Write the failing tests** (router with fake LLM):
   - "how many orders are there" → `source == "compiled"` and `"COUNT(*)" in sql` and `"FROM orders" in sql`
   - "how many customers do we have" → `COUNT(*)` from customers, compiled
   - "average order amount" → `AVG(orders.total_amount)`
   - "shipped orders" → `LOWER(orders.status) = LOWER('shipped')`, compiled
   - "total sales by category" → `"department" not in sql`
   - "top 3 cheapest products" → `ORDER BY products.price ASC` and `LIMIT 3` (found in Task 10: it sorted by rating, highest first, at confidence 0.957). Superlatives map to a column and a direction: cheapest / least expensive → price ASC; most expensive / priciest → price DESC; best / highest rated → rating DESC; worst / lowest rated → rating ASC.
-- [ ] **Step 2: Run the tests.** Expected: FAIL. The count goes to the LLM or renders `SUM(orders.total_amount)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
-- [ ] **Step 5: Hit the bypass target.** Run `python scripts/eval_bypass.py`. The target is `bypass_rate >= 0.80` and `table_accuracy >= 0.90`. Below target, fix the listed failures by adding synonyms (`schema/synonyms.json`), templates or seed pairs, never by lowering `HIGH_THRESHOLD`. Repeat until the target is met.
-- [ ] **Step 6: Lock it in.** Add `test_bypass_target` to `tests/test_eval_bypass.py`: `run_eval` on the full probe set with the in-memory cache warmed from seeds asserts both thresholds.
-- [ ] **Step 7: Commit.** Run `git commit -m "feat: aggregate functions, lower-case filters, COUNT templates (bypass <rate>)"`.
+- [x] **Step 2: Run the tests.** Expected: FAIL. The count goes to the LLM or renders `SUM(orders.total_amount)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
+- [x] **Step 5: Hit the bypass target.** Run `python scripts/eval_bypass.py`. The target is `bypass_rate >= 0.80` and `table_accuracy >= 0.90`. Below target, fix the listed failures by adding synonyms (`schema/synonyms.json`), templates or seed pairs, never by lowering `HIGH_THRESHOLD`. Repeat until the target is met.
+- [x] **Step 6: Lock it in.** Add `test_bypass_target` to `tests/test_eval_bypass.py`: `run_eval` on the full probe set with the in-memory cache warmed from seeds asserts both thresholds.
+- [x] **Step 7: Commit.** Run `git commit -m "feat: aggregate functions, lower-case filters, COUNT templates (bypass <rate>)"`.
 
 ---
 

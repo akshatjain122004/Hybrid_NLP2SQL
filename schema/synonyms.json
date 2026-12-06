@@ -112,7 +112,7 @@
         "income": "total_amount",
         "amount": "amount",
         "total": "total_amount",
-        "spent": "total_amount",
+        "spent": "total_amount", "spending": "total_amount",
         "expenditure": "total_amount",
         "earnings": "total_amount",
         "status": "status",

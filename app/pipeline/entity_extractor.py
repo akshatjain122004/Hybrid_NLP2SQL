@@ -13,8 +13,39 @@ def _get_nlp():
         _nlp = spacy.load("en_core_web_sm")
     return _nlp
 
-SUPERLATIVE_DESC = {"top", "highest", "most", "best", "largest", "maximum", "max"}
-SUPERLATIVE_ASC = {"bottom", "lowest", "least", "worst", "smallest", "minimum", "min"}
+SUPERLATIVE_DESC = {"top", "highest", "most", "best", "largest", "biggest", "priciest", "latest", "newest",
+                    "maximum", "max"}
+SUPERLATIVE_ASC = {"bottom", "lowest", "least", "worst", "smallest", "cheapest", "oldest", "earliest",
+                   "minimum", "min"}
+
+# Aggregate keywords, checked in this order: "total number of customers" is a COUNT, not a SUM.
+AGGREGATION_PATTERNS = [
+    ("COUNT", r"\bhow many\b|\bcount\b|\bnumber of\b"),
+    ("AVG", r"\baverage\b|\bavg\b|\bmean\b"),
+    ("MAX", r"\bmaximum\b|\bmax\b"),
+    ("MIN", r"\bminimum\b|\bmin\b"),
+    ("SUM", r"\btotal\b|\bsum\b"),
+]
+
+# Superlatives that name the column as well as the direction ("cheapest" = price, lowest first).
+# DATE_HINT means "the linked table's timestamp column".
+DATE_HINT = "@date"
+ORDER_HINTS = [
+    (r"\b(?:most recent|latest|newest)\b", (DATE_HINT, "DESC")),
+    (r"\b(?:oldest|earliest)\b", (DATE_HINT, "ASC")),
+    (r"\b(?:best|top)[ -]selling\b|\bmost sold\b", ("quantity", "DESC")),
+    (r"\b(?:cheapest|least expensive|lowest priced)\b", ("price", "ASC")),
+    (r"\b(?:most expensive|priciest|highest priced)\b", ("price", "DESC")),
+    (r"\b(?:best|highest|top)[ -]rated\b", ("rating", "DESC")),
+    (r"\b(?:worst|lowest)[ -]rated\b", ("rating", "ASC")),
+]
+
+COMPARISON_PATTERN = re.compile(
+    r"\b(more than|greater than|higher than|bigger than|above|over|exceeding|at least|"
+    r"less than|lower than|smaller than|cheaper than|below|under|at most)\s+\$?(\d+(?:\.\d+)?)\b"
+)
+COMPARISON_OPS = {"at least": ">=", "at most": "<="}
+LESS_WORDS = ("less than", "lower than", "smaller than", "cheaper than", "below", "under")
 
 RELATIVE_DATE_PATTERNS = {
     "today": lambda now: (now.date(), now.date()),
@@ -45,6 +76,9 @@ def extract_entities(text: str, now: datetime | None = None) -> dict:
       date_phrase: str|None
       proper_nouns: list[str]   -- candidate WHERE filter values
       order_dir: "DESC"|"ASC"|None
+      aggregation: "COUNT"|"SUM"|"AVG"|"MAX"|"MIN"|None
+      order_hint: (column_name, "ASC"|"DESC")|None   -- "cheapest" -> ("price", "ASC")
+      comparisons: list[(op, number)]                 -- "above 500" -> [(">", 500)]
     """
     now = now or datetime.now()
     doc = _get_nlp()(text)          # keep original case -- NER needs it
@@ -56,7 +90,30 @@ def extract_entities(text: str, now: datetime | None = None) -> dict:
         "date_phrase": None,
         "proper_nouns": [],
         "order_dir": None,
+        "aggregation": None,
+        "order_hint": None,
+        "comparisons": [],
     }
+
+    for function, pattern in AGGREGATION_PATTERNS:
+        if re.search(pattern, lower):
+            entities["aggregation"] = function
+            break
+
+    for word, number in COMPARISON_PATTERN.findall(lower):
+        op = COMPARISON_OPS.get(word) or ("<" if word in LESS_WORDS else ">")
+        value = float(number) if "." in number else int(number)
+        entities["comparisons"].append((op, value))
+
+    # "orders with total amount above 900": "total amount" is the column, not a SUM
+    if entities["comparisons"] and entities["aggregation"] == "SUM" and re.search(r"\btotal amount\b", lower) \
+            and not re.search(r"\bsum\b|\btotal\b(?! amount)", lower):
+        entities["aggregation"] = None
+
+    for pattern, hint in ORDER_HINTS:
+        if re.search(pattern, lower):
+            entities["order_hint"] = hint
+            break
 
     lower_tokens = {t.text.lower() for t in doc}
     if lower_tokens & SUPERLATIVE_DESC:
