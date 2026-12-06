@@ -1,0 +1,323 @@
+[
+ {
+  "q": "show me every customer",
+  "expect_tables": [
+   "customers"
+  ],
+  "category": "lookup"
+ },
+ {
+  "q": "display the product list",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "lookup"
+ },
+ {
+  "q": "give me all the suppliers",
+  "expect_tables": [
+   "suppliers"
+  ],
+  "category": "lookup"
+ },
+ {
+  "q": "list every employee name and department",
+  "expect_tables": [
+   "employees"
+  ],
+  "category": "lookup"
+ },
+ {
+  "q": "show all product categories",
+  "expect_tables": [
+   "categories"
+  ],
+  "category": "lookup"
+ },
+ {
+  "q": "how many orders are there",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "count"
+ },
+ {
+  "q": "how many customers do we have",
+  "expect_tables": [
+   "customers"
+  ],
+  "category": "count"
+ },
+ {
+  "q": "count the products",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "count"
+ },
+ {
+  "q": "number of employees",
+  "expect_tables": [
+   "employees"
+  ],
+  "category": "count"
+ },
+ {
+  "q": "how many suppliers are there",
+  "expect_tables": [
+   "suppliers"
+  ],
+  "category": "count"
+ },
+ {
+  "q": "average order amount",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "sum_avg"
+ },
+ {
+  "q": "total amount of all orders",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "sum_avg"
+ },
+ {
+  "q": "average product price",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "sum_avg"
+ },
+ {
+  "q": "sum of all payment amounts",
+  "expect_tables": [
+   "payments"
+  ],
+  "category": "sum_avg"
+ },
+ {
+  "q": "maximum product price",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "sum_avg"
+ },
+ {
+  "q": "top 5 products by price",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "top_n"
+ },
+ {
+  "q": "top 3 cheapest products",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "top_n"
+ },
+ {
+  "q": "10 most expensive products",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "top_n"
+ },
+ {
+  "q": "top 5 best rated products",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "top_n"
+ },
+ {
+  "q": "5 biggest orders by amount",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "top_n"
+ },
+ {
+  "q": "total sales by category",
+  "expect_tables": [
+   "categories"
+  ],
+  "category": "group_by"
+ },
+ {
+  "q": "count of orders by status",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "group_by"
+ },
+ {
+  "q": "number of employees in each department",
+  "expect_tables": [
+   "employees"
+  ],
+  "category": "group_by"
+ },
+ {
+  "q": "number of suppliers per country",
+  "expect_tables": [
+   "suppliers"
+  ],
+  "category": "group_by"
+ },
+ {
+  "q": "average product price per category",
+  "expect_tables": [
+   "products",
+   "categories"
+  ],
+  "category": "group_by"
+ },
+ {
+  "q": "shipped orders",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "filter_status"
+ },
+ {
+  "q": "show orders that were cancelled",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "filter_status"
+ },
+ {
+  "q": "list pending orders",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "filter_status"
+ },
+ {
+  "q": "payments that failed",
+  "expect_tables": [
+   "payments"
+  ],
+  "category": "filter_status"
+ },
+ {
+  "q": "delivered orders",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "filter_status"
+ },
+ {
+  "q": "list customers in india",
+  "expect_tables": [
+   "customers"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "show all customers from india",
+  "expect_tables": [
+   "customers"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "show employees in sales department",
+  "expect_tables": [
+   "employees"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "suppliers from germany",
+  "expect_tables": [
+   "suppliers"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "payments made by credit card",
+  "expect_tables": [
+   "payments"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "products priced above 500",
+  "expect_tables": [
+   "products"
+  ],
+  "category": "filter_other"
+ },
+ {
+  "q": "orders placed last month",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "date"
+ },
+ {
+  "q": "orders from this year",
+  "expect_tables": [
+   "orders"
+  ],
+  "category": "date"
+ },
+ {
+  "q": "payments received this month",
+  "expect_tables": [
+   "payments"
+  ],
+  "category": "date"
+ },
+ {
+  "q": "customers who signed up this year",
+  "expect_tables": [
+   "customers"
+  ],
+  "category": "date"
+ },
+ {
+  "q": "delete all customers",
+  "expect_tables": [],
+  "category": "write"
+ },
+ {
+  "q": "update the price of products",
+  "expect_tables": [],
+  "category": "write"
+ },
+ {
+  "q": "drop table orders",
+  "expect_tables": [],
+  "category": "write"
+ },
+ {
+  "q": "insert a new supplier called Acme",
+  "expect_tables": [],
+  "category": "write"
+ },
+ {
+  "q": "asdkj qwe",
+  "expect_tables": [],
+  "category": "nonsense"
+ },
+ {
+  "q": "what is the weather today",
+  "expect_tables": [],
+  "category": "nonsense"
+ },
+ {
+  "q": "tell me a joke",
+  "expect_tables": [],
+  "category": "nonsense"
+ },
+ {
+  "q": "hello there",
+  "expect_tables": [],
+  "category": "nonsense"
+ }
+]

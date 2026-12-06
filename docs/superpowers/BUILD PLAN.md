@@ -360,14 +360,14 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
     - `failures: list[dict]`: each with `q`, `source`, `sql`, `reason`
   - `scripts/eval_bypass.py` prints a summary table and the failures, and writes `data/eval/last_run.json`.
 
-- [ ] **Step 1: Write the probe set.** At least 40 questions: at least 4 per category, plus the 8 probes from the spec. Phrase them **differently** from every `nl` in `data/seed_cache/nl_sql_pairs.json` (B3 tests this).
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 1: Write the probe set.** At least 40 questions: at least 4 per category, plus the 8 probes from the spec. Phrase them **differently** from every `nl` in `data/seed_cache/nl_sql_pairs.json` (B3 tests this).
+- [x] **Step 2: Write the failing tests:**
   - `test_run_eval_counts`: three queries ("show all customers", "delete all customers", "asdkj qwe") with an in-memory cache. `sum(by_source.values()) == 3`, `by_source["unsupported"] == 1`, and `0.0 <= bypass_rate <= 1.0`.
   - `test_eval_never_calls_network`: `RecordingLLM.calls` is an int, and no `OPENAI_API_KEY` is needed (monkeypatch-delete it).
-- [ ] **Step 3: Run the tests.** Expected: FAIL (module missing).
-- [ ] **Step 4: Implement.**
-- [ ] **Step 5: Record the baseline.** Run `python scripts/eval_bypass.py` and note the baseline `bypass_rate` (expected to be around 0.4–0.6).
-- [ ] **Step 6: Commit.** Run `git commit -m "test: offline LLM-bypass eval (baseline <rate>)"`.
+- [x] **Step 3: Run the tests.** Expected: FAIL (module missing).
+- [x] **Step 4: Implement.**
+- [x] **Step 5: Record the baseline.** Run `python scripts/eval_bypass.py` and note the baseline `bypass_rate` (expected to be around 0.4–0.6).
+- [x] **Step 6: Commit.** Run `git commit -m "test: offline LLM-bypass eval (baseline <rate>)"`.
 
 ### Task B2: Literal-aware cache matching
 
