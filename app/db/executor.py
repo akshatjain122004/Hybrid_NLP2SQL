@@ -65,7 +65,9 @@ def execute_query(sql: str, engine: Engine = None, timeout_seconds: Optional[int
             if engine.dialect.name == "postgresql":
                 conn.execute(text("SET TRANSACTION READ ONLY"))
                 conn.execute(text(f"SET LOCAL statement_timeout = {int(timeout_seconds) * 1000}"))
-            result = conn.execute(text(sql))
+            # server-side cursor: only the rows fetched below leave the database. A default
+            # (client-side) cursor would download the whole result -- 100k orders -- first.
+            result = conn.execution_options(stream_results=True, max_row_buffer=max_rows + 1).execute(text(sql))
             columns = list(result.keys()) if result.returns_rows else []
             fetched = result.fetchmany(max_rows + 1) if result.returns_rows else []
             conn.rollback()

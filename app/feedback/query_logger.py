@@ -1,6 +1,9 @@
 import asyncio
 import functools
+import logging
 from sqlalchemy import MetaData, Table, Column, Integer, String, Text, Float, Boolean, DateTime, func
+
+logger = logging.getLogger("nl2sql.logs")
 
 metadata = MetaData()
 
@@ -32,14 +35,17 @@ async def log_query(engine, nl_query: str, sql_query: str, source: str, success:
                      row_count: int = 0, execution_time_ms: float = 0.0,
                      confidence: float = None, error: str = None):
     """
-    Async wrapper around a sync SQLAlchemy insert -- keeps the caller (FastAPI endpoint,
-    Phase 10) non-blocking without needing a full asyncpg/async-engine rebuild yet.
+    Async wrapper around a sync SQLAlchemy insert -- keeps the endpoint non-blocking.
+    Never raises: a logging failure (Neon cold start, DB down) must not fail the user's query.
     """
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     fn = functools.partial(
         _insert_log_sync, engine,
         nl_query=nl_query, sql_query=sql_query, source=source, success=success,
         row_count=row_count, execution_time_ms=execution_time_ms,
         confidence=confidence, error=error,
     )
-    await loop.run_in_executor(None, fn)
+    try:
+        await loop.run_in_executor(None, fn)
+    except Exception as e:
+        logger.warning(f"[query_logs] insert failed (non-fatal): {e}")

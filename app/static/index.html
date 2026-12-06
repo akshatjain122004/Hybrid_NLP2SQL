@@ -972,20 +972,20 @@
           <span>✨</span> Try These Examples
         </div>
         <div class="prompts-grid">
-          <div class="prompt-chip" onclick="setPrompt('Show all employees who joined after January 2023')">
-            <span>👥 Employees joined after 2023</span>
+          <div class="prompt-chip" onclick="setPrompt('How many orders are there?')">
+            <span>🔢 Count all orders</span>
           </div>
-          <div class="prompt-chip" onclick="setPrompt('What is the average salary by department?')">
-            <span>💰 Avg salary by department</span>
+          <div class="prompt-chip" onclick="setPrompt('Number of employees in each department')">
+            <span>👥 Employees per department</span>
           </div>
-          <div class="prompt-chip" onclick="setPrompt('List orders placed in the last 30 days with status pending')">
-            <span>📦 Pending orders last 30 days</span>
+          <div class="prompt-chip" onclick="setPrompt('Top 5 most expensive products')">
+            <span>💰 Most expensive products</span>
           </div>
-          <div class="prompt-chip" onclick="setPrompt('Find customers who have not placed any orders')">
-            <span>🔍 Customers with no orders</span>
+          <div class="prompt-chip" onclick="setPrompt('Show pending orders')">
+            <span>📦 Pending orders</span>
           </div>
-          <div class="prompt-chip" onclick="setPrompt('Which products have inventory below 10 units?')">
-            <span>📉 Low inventory products</span>
+          <div class="prompt-chip" onclick="setPrompt('Total sales by category')">
+            <span>📊 Sales by category</span>
           </div>
         </div>
       </div>
@@ -1084,7 +1084,7 @@
         <div class="config-row">
           <div class="config-field" style="flex: 2;">
             <label>Backend API URL</label>
-            <input type="text" id="apiUrl" class="config-input" placeholder="http://localhost:8000/api/query" value="">
+            <input type="text" id="apiUrl" class="config-input" placeholder="/query" value="">
           </div>
           <div class="config-field">
             <label>Timeout (seconds)</label>
@@ -1100,7 +1100,6 @@
             <label>Request Method</label>
             <select id="reqMethod" class="config-input" style="cursor: pointer;">
               <option value="POST">POST</option>
-              <option value="GET">GET</option>
             </select>
           </div>
         </div>
@@ -1119,117 +1118,6 @@
   </div>
 
   <script>
-    // ===== MOCK DATA FOR DEMO =====
-    const mockData = {
-      'Show all employees who joined after January 2023': {
-        sql: `SELECT employee_id, first_name, last_name, department, hire_date, salary
-FROM employees
-WHERE hire_date > '2023-01-01'
-ORDER BY hire_date DESC;`,
-        explanation: "Retrieved all employee records from the employees table where the hire_date is after January 1, 2023, sorted by most recent hires first.",
-        results: {
-          columns: ['employee_id', 'first_name', 'last_name', 'department', 'hire_date', 'salary'],
-          rows: [
-            [1042, 'Sarah', 'Chen', 'Engineering', '2024-03-15', 95000],
-            [1041, 'Marcus', 'Johnson', 'Product', '2024-02-20', 88000],
-            [1039, 'Emily', 'Davis', 'Design', '2023-11-08', 82000],
-            [1035, 'James', 'Wilson', 'Engineering', '2023-06-12', 92000],
-            [1032, 'Anna', 'Garcia', 'Marketing', '2023-04-05', 75000]
-          ]
-        },
-        executionTime: 142
-      },
-      'What is the average salary by department?': {
-        sql: `SELECT 
-    department,
-    ROUND(AVG(salary), 2) AS avg_salary,
-    COUNT(*) AS employee_count
-FROM employees
-GROUP BY department
-ORDER BY avg_salary DESC;`,
-        explanation: "Calculated the average salary and employee count for each department, then ranked departments from highest to lowest average salary.",
-        results: {
-          columns: ['department', 'avg_salary', 'employee_count'],
-          rows: [
-            ['Engineering', 98500.00, 12],
-            ['Product', 87500.00, 8],
-            ['Design', 82000.00, 6],
-            ['Marketing', 76000.00, 10],
-            ['HR', 68000.00, 4]
-          ]
-        },
-        executionTime: 98
-      },
-      'List orders placed in the last 30 days with status pending': {
-        sql: `SELECT 
-    o.order_id,
-    o.customer_id,
-    c.customer_name,
-    o.order_date,
-    o.total_amount
-FROM orders o
-JOIN customers c ON o.customer_id = c.customer_id
-WHERE o.order_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
-    AND o.status = 'pending'
-ORDER BY o.order_date DESC;`,
-        explanation: "Joined orders and customers tables to find pending orders from the last 30 days, including customer names and sorting by most recent order date.",
-        results: {
-          columns: ['order_id', 'customer_id', 'customer_name', 'order_date', 'total_amount'],
-          rows: [
-            [5821, 301, 'Acme Corp', '2024-07-20', 12500.00],
-            [5819, 205, 'TechStart Inc', '2024-07-18', 8400.50],
-            [5815, 412, 'Global Solutions', '2024-07-15', 23100.00],
-            [5808, 189, 'BlueSky Ventures', '2024-07-12', 5600.75]
-          ]
-        },
-        executionTime: 215
-      },
-      'Find customers who have not placed any orders': {
-        sql: `SELECT 
-    c.customer_id,
-    c.customer_name,
-    c.email,
-    c.registration_date
-FROM customers c
-LEFT JOIN orders o ON c.customer_id = o.customer_id
-WHERE o.order_id IS NULL
-ORDER BY c.registration_date DESC;`,
-        explanation: "Used a LEFT JOIN to identify customers with no matching orders (NULL order_id), revealing inactive customers sorted by most recent registration.",
-        results: {
-          columns: ['customer_id', 'customer_name', 'email', 'registration_date'],
-          rows: [
-            [523, 'New Ventures LLC', 'contact@newventures.com', '2024-06-01'],
-            [519, 'Fresh Start Co', 'hello@freshstart.co', '2024-05-20'],
-            [512, 'Digital Dreams', 'info@digitaldreams.io', '2024-04-15']
-          ]
-        },
-        executionTime: 178
-      },
-      'Which products have inventory below 10 units?': {
-        sql: `SELECT 
-    p.product_id,
-    p.product_name,
-    p.category,
-    p.stock_quantity,
-    p.unit_price,
-    p.supplier_id
-FROM products p
-WHERE p.stock_quantity < 10
-ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
-        explanation: "Filtered products with stock quantity below 10 units, sorted by lowest stock first and highest price within the same stock level.",
-        results: {
-          columns: ['product_id', 'product_name', 'category', 'stock_quantity', 'unit_price', 'supplier_id'],
-          rows: [
-            [1042, 'Wireless Mouse Pro', 'Electronics', 2, 79.99, 501],
-            [1038, 'USB-C Hub 7-in-1', 'Electronics', 3, 129.50, 503],
-            [1025, 'Mechanical Keyboard', 'Electronics', 5, 149.99, 501],
-            [1011, 'Webcam 4K Ultra', 'Electronics', 7, 199.00, 502],
-            [1008, 'Noise Cancelling Headphones', 'Audio', 8, 299.99, 504]
-          ]
-        },
-        executionTime: 124
-      }
-    };
 
     // ===== STATE =====
     let currentResults = null;
@@ -1323,11 +1211,16 @@ ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
     }
 
     // ===== FORMAT CELL VALUE =====
+    function escapeHtml(value) {
+      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     function formatCell(value) {
       if (value === null || value === undefined) return '<span class="null-value">NULL</span>';
       if (typeof value === 'number') return `<span class="number-value">${value.toLocaleString()}</span>`;
-      if (/^\d{4}-\d{2}-\d{2}/.test(String(value))) return `<span class="date-value">${value}</span>`;
-      return String(value);
+      if (/^\d{4}-\d{2}-\d{2}/.test(String(value))) return `<span class="date-value">${escapeHtml(value)}</span>`;
+      return escapeHtml(value);
     }
 
     // ===== RENDER RESULTS =====
@@ -1338,7 +1231,7 @@ ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
 
       // Render table header
       const head = document.getElementById('resultsHead');
-      head.innerHTML = `<tr>${columns.map(c => `<th>${c}</th>`).join('')}</tr>`;
+      head.innerHTML = `<tr>${columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
 
       // Render table body
       const body = document.getElementById('resultsBody');
@@ -1374,18 +1267,10 @@ ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
 
     // ===== API CALL =====
     async function callAPI(query, dialect) {
-      const apiUrl = document.getElementById('apiUrl').value.trim();
+      const apiUrl = document.getElementById('apiUrl').value.trim() || '/query';
       const apiKey = document.getElementById('apiKey').value.trim();
       const timeout = parseInt(document.getElementById('timeout').value) * 1000;
       const method = document.getElementById('reqMethod').value;
-
-      if (!apiUrl) {
-        // No API configured — use mock data
-        await new Promise(r => setTimeout(r, 800 + Math.random() * 600));
-        const mock = mockData[query];
-        if (mock) return mock;
-        throw new Error("No mock data available for this query. Please configure your API endpoint in the settings below.");
-      }
 
       // Real API call
       const controller = new AbortController();
@@ -1400,9 +1285,7 @@ ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
         ? JSON.stringify({ query, dialect: dialect === 'auto' ? null : dialect })
         : null;
 
-      const url = method === 'GET' 
-        ? `${apiUrl}?query=${encodeURIComponent(query)}&dialect=${dialect === 'auto' ? '' : dialect}`
-        : apiUrl;
+      const url = apiUrl;
 
       try {
         const response = await fetch(url, {
@@ -1420,15 +1303,21 @@ ORDER BY p.stock_quantity ASC, p.unit_price DESC;`,
 
         const data = await response.json();
 
-        // Normalize response format
+        if (data.success === false) {
+          throw new Error(data.error || `Could not answer this question (source: ${data.source}).`);
+        }
+
+        // rows arrive as objects keyed by column name; the table renders arrays
+        const columns = data.columns || [];
+        const rows = (data.rows || []).map(r => Array.isArray(r) ? r : columns.map(c => r[c]));
+        const notes = [`Answered by: ${data.source}`];
+        if (typeof data.confidence === 'number') notes.push(`confidence ${data.confidence.toFixed(2)}`);
+        if (data.truncated) notes.push(`showing the first ${data.row_count} rows (result truncated)`);
         return {
-          sql: data.sql || data.query || '',
-          explanation: data.explanation || data.description || '',
-          results: {
-            columns: data.columns || (data.results && data.results[0] ? Object.keys(data.results[0]) : []),
-            rows: data.results ? data.results.map(r => Object.values(r)) : (data.rows || [])
-          },
-          executionTime: data.executionTime || data.execution_time || Math.floor(Math.random() * 200 + 50)
+          sql: data.sql || '',
+          explanation: notes.join(' · '),
+          results: { columns, rows },
+          executionTime: Math.round(data.execution_time_ms || 0)
         };
       } catch (err) {
         clearTimeout(timeoutId);

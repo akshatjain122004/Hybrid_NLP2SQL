@@ -2,11 +2,14 @@ import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 
 from app.router.langgraph_router import build_router
 from app.validator.syntax_validator import validate_syntax
@@ -18,11 +21,13 @@ from app.feedback.query_logger import ensure_log_table, log_query, query_logs
 from app.feedback.miss_tracker import ensure_review_table, flag_for_review
 from app.cache.cache_warmer import warm_cache, get_qdrant_client
 from app.cache.semantic_cache import check_cache, add_to_cache
+from app.config import Settings, get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("nl2sql")
 
 EARLY_EXIT_SOURCES = ("rejected", "unsupported", "llm_unavailable")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def should_cache_llm_answer(execution: dict) -> bool:
@@ -81,10 +86,10 @@ class QueryService:
 
 def _build_query_service_sync() -> QueryService:
     """
-    All the heavy work -- spaCy, sentence-transformers, Qdrant cache warming, DB
-    connection -- lives here, deliberately NOT in lifespan. Runs on the first real
-    request instead, via asyncio.to_thread, so uvicorn can bind its port and pass
-    Render's health check immediately regardless of how long this takes.
+    All the heavy work -- spaCy, fastembed, Qdrant cache warming, DB
+    connection -- lives here, deliberately NOT awaited in lifespan. Lifespan starts it as a
+    background task once the port is bound (and the first /query awaits the same task), so
+    uvicorn passes Render's health check immediately regardless of how long this takes.
     """
     t = time.perf_counter()
     router = build_router()
@@ -107,33 +112,25 @@ def _build_query_service_sync() -> QueryService:
     return QueryService(router, qdrant_client, db_engine, readonly_engine=get_readonly_engine())
 
 
-_init_lock = asyncio.Lock()
-
-
 async def get_query_service(app: FastAPI) -> QueryService:
     if app.state.query_service is not None:
         return app.state.query_service
-    async with _init_lock:
+    async with app.state.init_lock:
         if app.state.query_service is not None:  # re-check -- another request may have won the race
             return app.state.query_service
-        logger.info("First request received -- building router/cache/DB connections now...")
+        logger.info("Building router/cache/DB connections...")
         service = await asyncio.to_thread(_build_query_service_sync)
         app.state.query_service = service
         return service
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # deliberately does nothing heavy -- see _build_query_service_sync's docstring
-    app.state.query_service = None
-    logger.info("[startup] app ready, port binding immediately -- heavy init deferred to first request")
-    yield
-    service = app.state.query_service
-    if service is not None:
-        service.qdrant_client.close()  # releases the embedded-mode folder lock
-
-
-app = FastAPI(title="Hybrid NL2SQL API", lifespan=lifespan)
+async def _warm_up(app: FastAPI) -> None:
+    """Background init after startup. A failure only logs: the first /query retries it."""
+    try:
+        await get_query_service(app)
+        logger.info("[warm-up] query service ready")
+    except Exception as e:
+        logger.warning(f"[warm-up] failed, the first /query will retry: {e}")
 
 
 class QueryRequest(BaseModel):
@@ -155,14 +152,29 @@ class QueryResponse(BaseModel):
     error: Optional[str] = None
 
 
-@app.post("/query", response_model=QueryResponse)
+def _flag_for_review_safely(engine, **kwargs) -> None:
+    try:
+        flag_for_review(engine, **kwargs)
+    except Exception as e:
+        logger.warning(f"[review_queue] insert failed (non-fatal): {e}")
+
+
+router = APIRouter()
+
+
+@router.get("/", include_in_schema=False)
+async def index():
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+
+@router.post("/query", response_model=QueryResponse)
 async def query_endpoint(request: Request, body: QueryRequest):
     start = time.perf_counter()
     raw_query = body.query.strip()
     if not raw_query:
         raise HTTPException(status_code=400, detail="query cannot be empty")
 
-    service = await get_query_service(request.app)  # first call pays the full init cost; every call after is instant
+    service = await get_query_service(request.app)  # waits for the warm-up if it is still running
     db_engine = service.db_engine
 
     logger.info(f"Received query: {raw_query!r}")
@@ -172,30 +184,31 @@ async def query_endpoint(request: Request, body: QueryRequest):
         state = result["state"]
         elapsed = round((time.perf_counter() - start) * 1000, 2)
         await log_query(db_engine, nl_query=raw_query, sql_query=None, source=state["source"],
-                         success=False, execution_time_ms=elapsed, error=state["error"])
+                        success=False, execution_time_ms=elapsed, error=state["error"])
         return QueryResponse(success=False, nl_query=raw_query, sql=None, source=state["source"],
-                              execution_time_ms=elapsed, error=state["error"], tokens=state.get("tokens"))
+                             execution_time_ms=elapsed, error=state["error"], tokens=state.get("tokens"))
 
     if result["validation_failed"]:
         elapsed = round((time.perf_counter() - start) * 1000, 2)
         await log_query(db_engine, nl_query=raw_query, sql_query=result["sql"], source=result["source"],
-                         success=False, execution_time_ms=elapsed, confidence=result["confidence"], error=result["error"])
+                        success=False, execution_time_ms=elapsed, confidence=result["confidence"],
+                        error=result["error"])
         return QueryResponse(success=False, nl_query=raw_query, sql=result["sql"], source=result["source"],
-                              execution_time_ms=elapsed, confidence=result["confidence"], error=result["error"],
-                              tokens=result.get("tokens"))
+                             execution_time_ms=elapsed, confidence=result["confidence"], error=result["error"],
+                             tokens=result.get("tokens"))
 
     execution = result["execution"]
     formatted = format_result(execution, source=result["source"], nl_query=raw_query)
     formatted["confidence"], formatted["sql"], formatted["tokens"] = result["confidence"], result["sql"], result.get("tokens")
 
     await log_query(db_engine, nl_query=raw_query, sql_query=result["sql"], source=result["source"],
-                     success=execution["success"], row_count=execution["row_count"],
-                     execution_time_ms=execution["execution_time_ms"], confidence=result["confidence"],
-                     error=execution["error"])
+                    success=execution["success"], row_count=execution["row_count"],
+                    execution_time_ms=execution["execution_time_ms"], confidence=result["confidence"],
+                    error=execution["error"])
 
     if result["source"] == "llm_fallback":
-        flag_for_review(db_engine, nl_query=raw_query, sql_query=result["sql"],
-                         intent=result["intent_for_review"], confidence=result["confidence"] or 0.0)
+        await asyncio.to_thread(_flag_for_review_safely, db_engine, nl_query=raw_query, sql_query=result["sql"],
+                                intent=result["intent_for_review"], confidence=result["confidence"] or 0.0)
         if should_cache_llm_answer(execution):
             add_to_cache(raw_query, result["sql"], client=service.qdrant_client)
 
@@ -205,7 +218,7 @@ async def query_endpoint(request: Request, body: QueryRequest):
     return QueryResponse(**formatted)
 
 
-@app.get("/metrics")
+@router.get("/metrics")
 async def metrics(request: Request):
     service = await get_query_service(request.app)
     with service.db_engine.connect() as conn:
@@ -229,8 +242,71 @@ async def metrics(request: Request):
     }
 
 
-@app.get("/health")
+@router.get("/health")
 async def health():
     # deliberately does NOT call get_query_service -- health checks must stay instant
     # and must not trigger (or wait on) the heavy lazy initialization.
     return {"status": "ok"}
+
+
+def _check_db() -> str:
+    try:
+        with get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return "ok"
+    except Exception as e:
+        return f"error: {e}"
+
+
+def _check_qdrant(service: Optional[QueryService]) -> str:
+    # embedded Qdrant allows one client per folder: reuse the service's client when it exists
+    own = service is None or service.qdrant_client is None
+    try:
+        client = get_qdrant_client() if own else service.qdrant_client
+        try:
+            client.get_collections()
+        finally:
+            if own:
+                client.close()
+        return "ok"
+    except Exception as e:
+        return f"error: {e}"
+
+
+@router.get("/ready")
+async def ready(request: Request):
+    """Real dependency check. Never triggers lazy init. 503 only when the DB is down."""
+    service = request.app.state.query_service
+    db, qdrant = await asyncio.gather(asyncio.to_thread(_check_db),
+                                      asyncio.to_thread(_check_qdrant, service))
+    return JSONResponse({"db": db, "qdrant": qdrant}, status_code=200 if db == "ok" else 503)
+
+
+def create_app(settings: Optional[Settings] = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.query_service = None
+        app.state.init_lock = asyncio.Lock()
+        warm_up = None
+        if settings.database_url:  # nothing to warm without a database (e.g. unit tests)
+            warm_up = asyncio.create_task(_warm_up(app))
+        logger.info("[startup] app ready, port binding immediately -- heavy init runs in the background")
+        yield
+        if warm_up is not None and not warm_up.done():
+            warm_up.cancel()
+        service = app.state.query_service
+        if service is not None and getattr(service, "qdrant_client", None) is not None:
+            service.qdrant_client.close()  # releases the embedded-mode folder lock
+
+    app = FastAPI(title="Hybrid NL2SQL API", lifespan=lifespan)
+    if settings.cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
+                           allow_methods=["GET", "POST", "OPTIONS"],
+                           allow_headers=["content-type", "authorization"])
+    app.include_router(router)
+    return app
+
+
+app = create_app()

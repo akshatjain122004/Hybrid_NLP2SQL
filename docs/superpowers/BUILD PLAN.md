@@ -472,16 +472,16 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
   - `log_query(...)` and the `flag_for_review` call in the endpoint catch every exception and log a warning.
 - Frontend: where `fetch(url, ...)` is built (around line 1403 of the old file), use `'/query'` when `apiUrl` is empty. Change the placeholder from `http://localhost:8000/api/query` to `/query`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/test_api.py`. Use a fixture that enters `TestClient(create_app(Settings(...)))` and then sets `client.app.state.query_service = FakeService(...)`. `FakeService` has a sqlite `db_engine` with `ensure_log_table` run, and `process` returns canned dicts.
+- [x] **Step 1: Write the failing tests** in `tests/test_api.py`. Use a fixture that enters `TestClient(create_app(Settings(...)))` and then sets `client.app.state.query_service = FakeService(...)`. `FakeService` has a sqlite `db_engine` with `ensure_log_table` run, and `process` returns canned dicts.
   - `test_query_success_shape`: 200, `success is True`, `truncated is False`
   - `test_unsupported_is_200_not_500`: process returns `{"early_exit": True, "state": {"source": "unsupported", "error": "x"}}` → 200 and `source == "unsupported"`
   - `test_query_survives_log_failure`: `db_engine` is an engine whose connect raises → still 200
   - `test_cors_preflight`: `create_app(Settings(cors_origins=("https://ui.test",)))`, `OPTIONS /query` with `Origin: https://ui.test` and `Access-Control-Request-Method: POST` → the header `access-control-allow-origin == "https://ui.test"`
   - `test_root_serves_frontend`: `GET /` → 200, `text/html`
-- [ ] **Step 2: Run the tests.** Expected: FAIL (`create_app` is missing).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest -q` (all pass). Then run it manually: `uvicorn app.main:app --port 8000`, open http://localhost:8000/, ask "show all customers" and get rows. `curl localhost:8000/ready` returns `{"db":"ok","qdrant":"ok"}`.
-- [ ] **Step 5: Commit.** Run `git commit -m "feat: app factory, CORS, bundled UI, /ready, non-fatal logging"`.
+- [x] **Step 2: Run the tests.** Expected: FAIL (`create_app` is missing).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest -q` (all pass). Then run it manually: `uvicorn app.main:app --port 8000`, open http://localhost:8000/, ask "show all customers" and get rows. `curl localhost:8000/ready` returns `{"db":"ok","qdrant":"ok"}`.
+- [x] **Step 5: Commit.** Run `git commit -m "feat: app factory, CORS, bundled UI, /ready, non-fatal logging"`.
 
 ---
 
