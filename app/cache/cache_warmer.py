@@ -3,22 +3,11 @@ from pathlib import Path
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
-from sentence_transformers import SentenceTransformer
-
+from app.cache.embeddings import embed, embedding_dim
 from app.config import get_settings
-
-_model = None
-
-def get_model():
-    global _model
-    if _model is None:
-        from sentence_transformers import SentenceTransformer
-        _model = SentenceTransformer(EMBEDDING_MODEL)
-    return _model
 
 SEED_PATH = Path(__file__).resolve().parents[2] / "data" / "seed_cache" / "nl_sql_pairs.json"
 COLLECTION_NAME = "nl_sql_cache"
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 
 def get_qdrant_client(location: str = "server", host: str = None, port: int = 6333) -> QdrantClient:
     settings = get_settings()
@@ -48,16 +37,14 @@ def warm_cache(client: QdrantClient = None, seed_path: Path = SEED_PATH, force: 
         if existing_count >= len(pairs):
             return existing_count  # already warmed from a previous run -- skip re-embedding
 
-    model = get_model()
-
     if not client.collection_exists(COLLECTION_NAME):
         client.create_collection(
             collection_name=COLLECTION_NAME,
-            vectors_config=VectorParams(size=model.get_embedding_dimension(), distance=Distance.COSINE),
+            vectors_config=VectorParams(size=embedding_dim(), distance=Distance.COSINE),
         )
 
-    embeddings = model.encode([p["nl"] for p in pairs])
-    points = [PointStruct(id=i, vector=embeddings[i].tolist(), payload=pairs[i]) for i in range(len(pairs))]
+    embeddings = embed([p["nl"] for p in pairs])
+    points = [PointStruct(id=i, vector=embeddings[i], payload=pairs[i]) for i in range(len(pairs))]
     client.upsert(collection_name=COLLECTION_NAME, points=points)
     return len(points)
 
