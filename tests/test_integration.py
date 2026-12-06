@@ -46,3 +46,11 @@ def test_readonly_engine_caps_rows():
     result = execute_query("SELECT * FROM customers", engine=get_readonly_engine(), max_rows=1000)
     assert result["success"] is True
     assert result["row_count"] == 1000 and result["truncated"] is True
+
+
+@pytest.mark.integration
+def test_llm_department_filter_matches_mixed_case_data():
+    with TestClient(app) as client:
+        data = client.post("/query", json={"query": "show employees in sales department"}).json()
+        assert data["success"] is True, data
+        assert data["row_count"] == 14, data["sql"]

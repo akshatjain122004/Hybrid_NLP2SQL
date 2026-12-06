@@ -25,6 +25,16 @@ logger = logging.getLogger("nl2sql")
 EARLY_EXIT_SOURCES = ("rejected", "unsupported", "llm_unavailable")
 
 
+def should_cache_llm_answer(execution: dict) -> bool:
+    """
+    Only LLM answers that ran AND returned rows are written back to the cache. A 0-row
+    answer is often a wrong filter (department = 'sales' vs 'Sales'); caching it would
+    serve that SQL forever and the LLM would never get a second chance. It still goes to
+    review_queue, so a human can confirm genuinely-empty answers.
+    """
+    return bool(execution.get("success")) and execution.get("row_count", 0) > 0
+
+
 class QueryService:
     def __init__(self, router, qdrant_client, db_engine, readonly_engine):
         self.router = router
@@ -186,7 +196,7 @@ async def query_endpoint(request: Request, body: QueryRequest):
     if result["source"] == "llm_fallback":
         flag_for_review(db_engine, nl_query=raw_query, sql_query=result["sql"],
                          intent=result["intent_for_review"], confidence=result["confidence"] or 0.0)
-        if execution["success"]:
+        if should_cache_llm_answer(execution):
             add_to_cache(raw_query, result["sql"], client=service.qdrant_client)
 
     total_elapsed = round((time.perf_counter() - start) * 1000, 2)

@@ -12,6 +12,23 @@ def format_value(value):
     return f"'{value}'"
 
 
+def render_condition(column: str, operator: str, value) -> str:
+    """
+    The one place a WHERE condition becomes SQL (compiler and templates both use it).
+    String equality is case-insensitive by design: the data is mixed-case ('Shipped',
+    'Customer Support') while user values arrive in any case.
+    """
+    op = operator.upper()
+    if op == "BETWEEN":
+        lo, hi = value
+        return f"{column} BETWEEN {format_value(lo)} AND {format_value(hi)}"
+    if op == "IN":
+        return f"{column} IN {format_value(value)}"
+    if op in ("=", "!=") and isinstance(value, str):
+        return f"LOWER({column}) {op} LOWER({format_value(value)})"
+    return f"{column} {operator} {format_value(value)}"
+
+
 def compile_sql(ir: IR) -> str:
     if not ir.select:
         raise ValueError("IR has no SELECT columns")
@@ -24,21 +41,8 @@ def compile_sql(ir: IR) -> str:
         parts.append(f"JOIN {join['table']} ON {join['on']}")
 
     if ir.where:
-        clauses = []
-        for cond in ir.where:
-            col = f"{cond.table}.{cond.column}"
-            op = cond.operator.upper()
-            if op == "BETWEEN":
-                lo, hi = cond.value
-                clauses.append(f"{col} BETWEEN {format_value(lo)} AND {format_value(hi)}")
-            elif op == "IN":
-                clauses.append(f"{col} IN {format_value(cond.value)}")
-            elif op in ("=", "!=") and isinstance(cond.value, str):
-                # case-insensitive by design -- exact casing in the DB isn't guaranteed
-                # (e.g. status stored as 'Cancelled', filter value coming in as 'cancelled')
-                clauses.append(f"LOWER({col}) {op} LOWER({format_value(cond.value)})")
-            else:
-                clauses.append(f"{col} {cond.operator} {format_value(cond.value)}")
+        clauses = [render_condition(f"{cond.table}.{cond.column}", cond.operator, cond.value)
+                   for cond in ir.where]
         parts.append("WHERE " + " AND ".join(clauses))
 
     if ir.group_by:

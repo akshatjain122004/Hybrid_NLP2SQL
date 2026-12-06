@@ -126,7 +126,7 @@ def test_sql_compiler():
     ir = build_ir("filter",
                    {"where": [{"column": "orders.status", "operator": "=", "value": "shipped"}]},
                    {"orders": []}, graph)
-    assert "WHERE orders.status = 'shipped'" in compile_sql(ir)
+    assert "WHERE LOWER(orders.status) = LOWER('shipped')" in compile_sql(ir)
 
     ir = build_ir("aggregation",
                    {"aggregation": "SUM", "aggregation_column": "orders.total_amount"},

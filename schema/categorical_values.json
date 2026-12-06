@@ -1,0 +1,8 @@
+{
+  "orders.status": ["Delivered", "Shipped", "Processing", "Cancelled", "Pending"],
+  "employees.department": ["Finance", "Sales", "Customer Support", "Logistics", "Marketing", "IT Support"],
+  "payments.payment_method": ["PayPal", "Debit Card", "Credit Card", "Bank Transfer", "Cash"],
+  "payments.payment_status": ["Failed", "Completed", "Pending"],
+  "suppliers.country": ["Brazil", "Australia", "UK", "Germany", "Japan", "Canada", "China", "India", "France", "USA"],
+  "customers.country": ["USA"]
+}

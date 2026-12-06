@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from app.pipeline.sql_compiler import format_value
+from app.pipeline.sql_compiler import render_condition
 
 TEMPLATES_PATH = Path(__file__).resolve().parents[2] / "schema" / "templates.json"
 
@@ -24,7 +24,7 @@ def _get_templates():
 def _build_where_clause(where_conditions: list) -> str:
     if not where_conditions:
         return ""
-    clauses = [f"{c['column']} {c['operator']} {format_value(c['value'])}" for c in where_conditions]
+    clauses = [render_condition(c["column"], c["operator"], c["value"]) for c in where_conditions]
     return " WHERE " + " AND ".join(clauses)
 
 

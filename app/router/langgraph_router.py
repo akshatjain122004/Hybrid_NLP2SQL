@@ -4,6 +4,7 @@ from langgraph.graph import StateGraph, END
 
 from app.pipeline.normalizer import QueryNormalizer
 from app.pipeline.write_intent import is_write_request
+from app.pipeline.categorical_values import known_values_by_column_name
 from app.pipeline.tokenizer import QueryTokenizer
 from app.pipeline.schema_linker import SchemaLinker, to_schema_links
 from app.pipeline.intent_classifier import classify_intent
@@ -20,24 +21,15 @@ HIGH_THRESHOLD = 0.75
 UNSUPPORTED_MESSAGE = ("This system can only answer questions about existing data -- "
                        "it can't generate, insert, or modify records.")
 
-KNOWN_CATEGORICAL_VALUES = {
-    "country": ["india", "usa", "uk", "united states", "germany", "france", "canada", "japan", "brazil", "china", "australia"],
-    "status": ["pending", "shipped", "delivered", "cancelled"],
-    "department": ["sales", "support", "it", "marketing"],
-    "payment_method": ["credit card", "paypal", "cash", "debit card"],
-}
-
-
 def _find_categorical_column(proper_noun: str, schema_links: dict, schema: dict):
     """
-    Matches a proper noun (e.g. "India") against a curated set of known values per
-    category, then looks for a column with that exact name among the schema-linked
-    tables. Deliberately narrow -- a curated lookup for common filter cases (country,
-    status, department, payment method), not general NER-to-column grounding for
-    arbitrary free-text values. Returns (column, value) or None.
+    Matches a proper noun (e.g. "India") against the real values in
+    schema/categorical_values.json -- pooled by column name, so a country known from
+    suppliers.country also grounds customers.country -- then picks that column on a
+    schema-linked table. Returns (column, value) or None.
     """
     lowered = proper_noun.lower()
-    for column_name, known_values in KNOWN_CATEGORICAL_VALUES.items():
+    for column_name, known_values in known_values_by_column_name().items():
         if lowered in known_values:
             for table in schema_links:
                 if column_name in schema["tables"].get(table, {}).get("columns", {}):

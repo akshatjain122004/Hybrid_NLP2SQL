@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+from app.pipeline.categorical_values import load_categorical_values
+
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schema" / "schema.json"
 
 
@@ -19,9 +21,14 @@ def _format_full_schema(schema: dict) -> str:
     return "\n".join(lines)
 
 
+def _format_known_values() -> str:
+    return "\n".join(f"- {key}: {', '.join(values)}" for key, values in load_categorical_values().items())
+
+
 def build_prompt(raw_query: str, schema_links: dict, intent: str, entities: dict, schema: dict = None) -> str:
     schema = schema or _load_schema()
     schema_block = _format_full_schema(schema)
+    values_block = _format_known_values()
 
     return f"""You are a SQL generator for a PostgreSQL e-commerce database.
 This system ONLY answers questions about existing data using read-only SELECT queries.
@@ -33,6 +40,10 @@ assume a generic column name -- e.g. the primary key of customers is customer_id
 
 Full database schema:
 {schema_block}
+
+Known values of text columns (the data is mixed-case):
+{values_block}
+Compare text values case-insensitively: LOWER(column) = LOWER('value').
 
 If the user's request cannot be answered with a SELECT query against this schema
 (e.g. they're asking to generate, insert, or modify data), respond with exactly:
