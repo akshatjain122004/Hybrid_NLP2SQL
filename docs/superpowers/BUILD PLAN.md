@@ -558,8 +558,8 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 **Files:**
 - Create: `tests/test_probes.py` (`@pytest.mark.integration`)
 
-- [ ] **Step 1: Write the probe tests.** Run them against the `create_app()` app with real services, one test per spec R4 row plus "how many orders are there" (`success`, 1 row) and a cache hit: "show all customers" → `source == "cache"`. Assert the required behaviour from the R4 table.
-- [ ] **Step 2: Verify.** Run `python -m pytest -m integration -v`. Everything passes.
+- [x] **Step 1: Write the probe tests.** Run them against the `create_app()` app with real services, one test per spec R4 row plus "how many orders are there" (`success`, 1 row) and a cache hit: "show all customers" → `source == "cache"`. Assert the required behaviour from the R4 table.
+- [x] **Step 2: Verify.** Run `python -m pytest -m integration -v`. Everything passes.
 - [ ] **Step 3: Deploy.** In Render (free account, no card), choose New → Blueprint and pick the GitHub repo. Set the secrets: `DATABASE_URL`, `READONLY_DATABASE_URL`, `QDRANT_URL`, `QDRANT_API_KEY`, `OPENAI_API_KEY`. Deploy. The free instance sleeps after 15 min idle and takes about 1 min to wake. Optional: add `curl -fsS https://<service>.onrender.com/health` to the keep-alive workflow every 14 min. One always-on service uses about 744 of Render's 750 free hours a month.
 - [ ] **Step 4: Verify production.**
   - `curl https://<service>.onrender.com/ready` returns `{"db":"ok","qdrant":"ok"}`
