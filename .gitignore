@@ -9,3 +9,7 @@ __pycache__/
 QA_DEBUG_REPORT.md
 backup.dump
 frontend.html
+.venv/
+*.egg-info/
+.qdrant_data/
+.cache/

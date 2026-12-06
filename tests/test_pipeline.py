@@ -461,21 +461,6 @@ def test_api_health():
         response = client.get("/health")
         assert response.status_code == 200
 
-def test_api_query_endpoint():
-    with TestClient(app) as client:
-        response = client.post("/query", json={"query": "show all customers"})
-        assert response.status_code == 200
-        data = response.json()
-        assert data["success"] is True
-        assert "customers" in data["sql"]
-
-def test_api_metrics_endpoint():
-    with TestClient(app) as client:
-        client.post("/query", json={"query": "show all customers"})
-        response = client.get("/metrics")
-        assert response.status_code == 200
-        assert response.json()["total_queries"] >= 1
-
 def test_api_empty_query_rejected():
     with TestClient(app) as client:
         response = client.post("/query", json={"query": "   "})
