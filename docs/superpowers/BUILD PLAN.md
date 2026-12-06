@@ -38,9 +38,9 @@
 
 No code, and no Qdrant Cloud account yet; that comes in Task 14.
 
-- [ ] **Step 1: Point `.env` at local Qdrant.** Delete `QDRANT_URL` and `QDRANT_API_KEY` (the cluster they point to no longer exists). Add `QDRANT_PATH=.qdrant_data` (embedded on-disk Qdrant: no server, works on Windows and Linux). Rename `COLLECTION_NAME=nlp2sql_cache` to `QDRANT_COLLECTION=nl_sql_cache` (the code always used `nl_sql_cache`; the old variable was never read).
+- [x] **Step 1: Point `.env` at local Qdrant.** Delete `QDRANT_URL` and `QDRANT_API_KEY` (the cluster they point to no longer exists). Add `QDRANT_PATH=.qdrant_data` (embedded on-disk Qdrant: no server, works on Windows and Linux). Rename `COLLECTION_NAME=nlp2sql_cache` to `QDRANT_COLLECTION=nl_sql_cache` (the code always used `nl_sql_cache`; the old variable was never read).
   - Optional, if you want the real server (e.g. to see the Qdrant web UI at http://localhost:6333/dashboard): start Docker, run `docker compose -f docker/docker-compose.yml up -d qdrant` (after Task 12), and set `QDRANT_URL=http://localhost:6333` instead of `QDRANT_PATH`.
-- [ ] **Step 2: Create the read-only role.** Run `scripts/sql/create_readonly_role.sql` (written in Task 5) in the Neon SQL editor, replacing `<STRONG_PASSWORD>`. Then add to `.env`: `READONLY_DATABASE_URL=postgresql+psycopg2://nl2sql_readonly:<password>@<same host>/neondb?sslmode=require`.
+- [x] **Step 2: Create the read-only role.** Run `scripts/sql/create_readonly_role.sql` (written in Task 5) in the Neon SQL editor, replacing `<STRONG_PASSWORD>`. Then add to `.env`: `READONLY_DATABASE_URL=postgresql+psycopg2://nl2sql_readonly:<password>@<same host>/neondb?sslmode=require`.
 
 ---
 
@@ -54,14 +54,14 @@ No code, and no Qdrant Cloud account yet; that comes in Task 14.
 **Interfaces:**
 - Produces: pytest marker `integration`; `pytest` excludes it by default (`addopts = -m "not integration"`).
 
-- [ ] **Step 1: Add `.gitattributes`** containing `* text=auto eol=lf`, plus `*.pkl binary`, `*.dump binary`, `*.ipynb text eol=lf`. Run `git add --renormalize .` and confirm with `git diff --cached --ignore-cr-at-eol --stat` that no file has content changes, only line endings.
-- [ ] **Step 2: Rewrite `requirements.txt`** (UTF-8, runtime only, exact pins): `fastapi==0.139.0`, `uvicorn==0.51.0`, `pydantic==2.13.4`, `SQLAlchemy==2.0.51`, `psycopg2-binary==2.9.12`, `python-dotenv==1.2.2`, `qdrant-client==1.18.0`, `fastembed==0.9.1`, `spacy==3.8.14`, the `en_core_web_sm @ https://...3.8.0...whl#sha256=1932429d...` line copied verbatim from the old file, `scikit-learn==1.9.0`, `joblib==1.5.3`, `numpy==2.4.6`, `langgraph==1.2.8`, `langchain-core==1.4.8`, `openai==2.44.0`, `sqlglot==30.12.0`, `RapidFuzz==3.14.5`, `networkx==3.6.1`, `python-dateutil==2.9.0.post0`, `pyspellchecker==0.9.0`. `requirements-dev.txt` = `-r requirements.txt` + `pytest==9.1.1`, `httpx==0.28.1`, `ipykernel`, `pandas`. (Until Task 3, `sentence-transformers` is still imported. Do Task 3 before reinstalling from this file, or temporarily keep the old venv.)
-- [ ] **Step 3: Add `pytest.ini`** with `testpaths = tests`, `addopts = -m "not integration"`, `markers = integration: needs Neon/Qdrant Cloud/OpenAI`.
-- [ ] **Step 4: Move** `test_api_query_endpoint` and `test_api_metrics_endpoint` from `tests/test_pipeline.py` into `tests/test_integration.py`, each with `@pytest.mark.integration`. `test_api_health`, `test_api_empty_query_rejected` and the in-memory cache tests stay (no network).
-- [ ] **Step 5: Delete the root-level test/verify scripts** listed above. In `.gitignore`, remove the entries `/test_join_resolver.py`, `/test_schema_layer.py` and `frontend.html`. Add `.venv/` and `*.egg-info/`.
-- [ ] **Step 6: Write `.env.example`.** List every variable from Task 2's table with placeholder values; no real secrets.
-- [ ] **Step 7: Verify.** Run `python -m pytest -q`. Expected: collection succeeds. The only failure is `test_sql_compiler` (fixed in Task 9). The two API tests are deselected.
-- [ ] **Step 8: Commit.** Run `git commit -m "chore: normalize line endings, utf-8 requirements, integration marker"`.
+- [x] **Step 1: Add `.gitattributes`** containing `* text=auto eol=lf`, plus `*.pkl binary`, `*.dump binary`, `*.ipynb text eol=lf`. Run `git add --renormalize .` and confirm with `git diff --cached --ignore-cr-at-eol --stat` that no file has content changes, only line endings.
+- [x] **Step 2: Rewrite `requirements.txt`** (UTF-8, runtime only, exact pins): `fastapi==0.139.0`, `uvicorn==0.51.0`, `pydantic==2.13.4`, `SQLAlchemy==2.0.51`, `psycopg2-binary==2.9.12`, `python-dotenv==1.2.2`, `qdrant-client==1.18.0`, `fastembed==0.9.1`, `spacy==3.8.14`, the `en_core_web_sm @ https://...3.8.0...whl#sha256=1932429d...` line copied verbatim from the old file, `scikit-learn==1.9.0`, `joblib==1.5.3`, `numpy==2.4.6`, `langgraph==1.2.8`, `langchain-core==1.4.8`, `openai==2.44.0`, `sqlglot==30.12.0`, `RapidFuzz==3.14.5`, `networkx==3.6.1`, `python-dateutil==2.9.0.post0`, `pyspellchecker==0.9.0`. `requirements-dev.txt` = `-r requirements.txt` + `pytest==9.1.1`, `httpx==0.28.1`, `ipykernel`, `pandas`. (Until Task 3, `sentence-transformers` is still imported. Do Task 3 before reinstalling from this file, or temporarily keep the old venv.)
+- [x] **Step 3: Add `pytest.ini`** with `testpaths = tests`, `addopts = -m "not integration"`, `markers = integration: needs Neon/Qdrant Cloud/OpenAI`.
+- [x] **Step 4: Move** `test_api_query_endpoint` and `test_api_metrics_endpoint` from `tests/test_pipeline.py` into `tests/test_integration.py`, each with `@pytest.mark.integration`. `test_api_health`, `test_api_empty_query_rejected` and the in-memory cache tests stay (no network).
+- [x] **Step 5: Delete the root-level test/verify scripts** listed above. In `.gitignore`, remove the entries `/test_join_resolver.py`, `/test_schema_layer.py` and `frontend.html`. Add `.venv/` and `*.egg-info/`.
+- [x] **Step 6: Write `.env.example`.** List every variable from Task 2's table with placeholder values; no real secrets.
+- [x] **Step 7: Verify.** Run `python -m pytest -q`. Expected: collection succeeds. The only failure is `test_sql_compiler` (fixed in Task 9). The two API tests are deselected.
+- [x] **Step 8: Commit.** Run `git commit -m "chore: normalize line endings, utf-8 requirements, integration marker"`.
 
 ---
 
@@ -94,14 +94,14 @@ No code, and no Qdrant Cloud account yet; that comes in Task 14.
   - `Settings.from_env() -> Settings`
   - `get_settings() -> Settings` (`functools.lru_cache`; calls `load_dotenv(PROJECT_ROOT / ".env", override=False)` once). Tests reset it with `get_settings.cache_clear()`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/test_config.py`:
+- [x] **Step 1: Write the failing tests** in `tests/test_config.py`:
   - `test_defaults`: monkeypatch-delete all the env vars above. `Settings.from_env()` gives `qdrant_collection == "nl_sql_cache"`, `max_result_rows == 1000`, `cors_origins == ()`.
   - `test_cors_parsing`: `CORS_ORIGINS=" https://a.com, https://b.com "` gives `("https://a.com", "https://b.com")`.
   - `test_int_parsing`: `MAX_RESULT_ROWS=50` gives `50`.
-- [ ] **Step 2: Run the tests.** `python -m pytest tests/test_config.py -v` should FAIL with `ModuleNotFoundError: app.config`.
-- [ ] **Step 3: Implement `app/config.py`.** Then replace the module-level `load_dotenv()` calls and `os.environ.get(...)` reads in the three files above with `get_settings().<field>`. In `fallback_handler.py`, pass `api_key=s.openai_api_key` and `model=s.openai_model`.
-- [ ] **Step 4: Run the full suite.** `python -m pytest -q`. Expected: Task 1's state plus 3 new passes.
-- [ ] **Step 5: Commit.** Run `git commit -m "feat: central settings module"`.
+- [x] **Step 2: Run the tests.** `python -m pytest tests/test_config.py -v` should FAIL with `ModuleNotFoundError: app.config`.
+- [x] **Step 3: Implement `app/config.py`.** Then replace the module-level `load_dotenv()` calls and `os.environ.get(...)` reads in the three files above with `get_settings().<field>`. In `fallback_handler.py`, pass `api_key=s.openai_api_key` and `model=s.openai_model`.
+- [x] **Step 4: Run the full suite.** `python -m pytest -q`. Expected: Task 1's state plus 3 new passes.
+- [x] **Step 5: Commit.** Run `git commit -m "feat: central settings module"`.
 
 ---
 
@@ -120,13 +120,13 @@ No code, and no Qdrant Cloud account yet; that comes in Task 14.
 
   The `fastembed.TextEmbedding` instance is created lazily once and guarded by a `threading.Lock`. Set `FASTEMBED_CACHE_PATH` from the env var or default to `PROJECT_ROOT / ".cache" / "fastembed"`, so the Docker build can bake the model in (Task 12).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_dim`: `embedding_dim() == 384` and `len(embed_one("x")) == 384`.
   - `test_paraphrase_closer_than_unrelated`: cosine("show all customers", "show me every customer") > 0.80 and > cosine("show all customers", "what is the weather today").
-- [ ] **Step 2: Run the tests.** `python -m pytest tests/test_embeddings.py -v` should FAIL with ModuleNotFoundError.
-- [ ] **Step 3: Implement `embeddings.py`.** Switch `warm_cache` and `check_cache`/`add_to_cache` to use `embed`/`embed_one`/`embedding_dim`. Reinstall the venv from the new `requirements-dev.txt`.
-- [ ] **Step 4: Verify.** `python -m pytest -q` keeps the existing `test_cache_hit_on_paraphrase` (threshold 0.80) and `test_cache_learns_from_llm_fallback` passing with the in-memory client. Also check `python -c "import torch"` → ModuleNotFoundError.
-- [ ] **Step 5: Commit.** Run `git commit -m "perf: fastembed (onnx) embeddings instead of sentence-transformers/torch"`.
+- [x] **Step 2: Run the tests.** `python -m pytest tests/test_embeddings.py -v` should FAIL with ModuleNotFoundError.
+- [x] **Step 3: Implement `embeddings.py`.** Switch `warm_cache` and `check_cache`/`add_to_cache` to use `embed`/`embed_one`/`embedding_dim`. Reinstall the venv from the new `requirements-dev.txt`.
+- [x] **Step 4: Verify.** `python -m pytest -q` keeps the existing `test_cache_hit_on_paraphrase` (threshold 0.80) and `test_cache_learns_from_llm_fallback` passing with the in-memory client. Also check `python -c "import torch"` → ModuleNotFoundError.
+- [x] **Step 5: Commit.** Run `git commit -m "perf: fastembed (onnx) embeddings instead of sentence-transformers/torch"`.
 
 ---
 
@@ -151,17 +151,17 @@ No code, and no Qdrant Cloud account yet; that comes in Task 14.
   - `check_cache(query, client=None, threshold=None) -> dict` with keys `hit, score, sql, matched_query, error`. `threshold` defaults to `settings.cache_threshold`. Any exception returns `{"hit": False, "score": 0.0, "sql": None, "matched_query": None, "error": str(e)}` and logs one warning.
   - `add_to_cache(nl_query, sql, client=None) -> bool`: False on any exception (logged).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_check_cache_unreachable_is_miss`: a client object whose `query_points` raises `ConnectionResetError` → `hit is False`, `error` contains "reset".
   - `test_check_cache_missing_collection_is_miss`: a fresh `get_qdrant_client(":memory:")` with no warm → `hit is False`, no exception.
   - `test_add_to_cache_failure_returns_false`: a client whose `upsert` raises → returns `False`.
   - `test_service_answers_when_cache_down` (in the same file): build `QueryService(router=<fake with invoke returning {"source":"compiled","sql":"SELECT 1","confidence":0.9}>, qdrant_client=<raising client>, db_engine=<sqlite StaticPool>, readonly_engine=<same sqlite>)`. `process("anything")["execution"]["success"] is True`. (Pass `readonly_engine` now; Task 5 adds the parameter, so add it in this task with the same value as `db_engine`.)
-- [ ] **Step 2: Run the tests.** Expected: FAIL. `query_points` exceptions propagate.
-- [ ] **Step 3: Implement the interfaces above.** In `QueryService.__init__`, add `readonly_engine` and use it for `execute_query`. In `_build_query_service_sync`, keep the existing `try/except` around `warm_cache`.
-- [ ] **Step 4: Verify.** `python -m pytest -q` should pass.
-- [ ] **Step 5: Add a test for embedded mode.** `test_embedded_path_persists(tmp_path)`: `warm_cache(get_qdrant_client(str(tmp_path / "q")))`, close the client, reopen it on the same path, and the count is 30.
-- [ ] **Step 6: Seed the local cache** (needs Task 0). Run `python -m app.cache.cache_warmer`. Expected: `Warmed cache with 30 seed pairs.`, and `.qdrant_data/` exists. Then start uvicorn and run `/query` "show all customers" twice: the second answer has `source == "cache"`.
-- [ ] **Step 7: Commit.** Run `git commit -m "feat: local embedded qdrant; qdrant failures degrade to cache miss"`.
+- [x] **Step 2: Run the tests.** Expected: FAIL. `query_points` exceptions propagate.
+- [x] **Step 3: Implement the interfaces above.** In `QueryService.__init__`, add `readonly_engine` and use it for `execute_query`. In `_build_query_service_sync`, keep the existing `try/except` around `warm_cache`.
+- [x] **Step 4: Verify.** `python -m pytest -q` should pass.
+- [x] **Step 5: Add a test for embedded mode.** `test_embedded_path_persists(tmp_path)`: `warm_cache(get_qdrant_client(str(tmp_path / "q")))`, close the client, reopen it on the same path, and the count is 30.
+- [x] **Step 6: Seed the local cache** (needs Task 0). Run `python -m app.cache.cache_warmer`. Expected: `Warmed cache with 30 seed pairs.`, and `.qdrant_data/` exists. Then start uvicorn and run `/query` "show all customers" twice: the second answer has `source == "cache"`.
+- [x] **Step 7: Commit.** Run `git commit -m "feat: local embedded qdrant; qdrant failures degrade to cache miss"`.
 
 ---
 
@@ -179,7 +179,7 @@ No code, and no Qdrant Cloud account yet; that comes in Task 14.
   - `execute_query(sql, engine=None, timeout_seconds=None, max_rows=None) -> dict` adds the key `truncated: bool`. Defaults come from settings. On Postgres, inside one transaction: `SET TRANSACTION READ ONLY`, then `SET LOCAL statement_timeout = <ms>`, then the query; `fetchmany(max_rows + 1)`; roll back at the end. `SET LOCAL` replaces today's session-level `SET` that leaks into pooled connections.
   - `format_result(...)` passes `truncated` through.
 
-- [ ] **Step 1: Write `create_readonly_role.sql`** (exact copy):
+- [x] **Step 1: Write `create_readonly_role.sql`** (exact copy):
 
 ```sql
 CREATE ROLE nl2sql_readonly LOGIN PASSWORD '<STRONG_PASSWORD>';
@@ -190,15 +190,15 @@ ALTER ROLE nl2sql_readonly SET default_transaction_read_only = on;
 ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
 ```
 
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 2: Write the failing tests:**
   - `test_executor_truncates` (sqlite, 2 rows, `max_rows=1`): `row_count == 1`, `truncated is True`.
   - `test_executor_not_truncated` (`max_rows=5`): `truncated is False`.
   - Integration: `test_readonly_engine_rejects_writes`: `execute_query("CREATE TABLE x_probe(a int)", engine=get_readonly_engine())` → `success is False`, and `"read-only" in error`.
   - Integration: `test_readonly_engine_cannot_read_logs`: `SELECT * FROM query_logs` → `success is False` (permission denied).
-- [ ] **Step 3: Run the tests.** Expected: the unit tests FAIL with `KeyError: 'truncated'`.
-- [ ] **Step 4: Implement.** Wire `get_readonly_engine()` into `_build_query_service_sync`.
-- [ ] **Step 5: Verify.** Run `python -m pytest -q` (pass), then `python -m pytest -m integration tests/test_integration.py -k readonly` (pass, after Task 0 Step 2).
-- [ ] **Step 6: Commit.** Run `git commit -m "feat: read-only role for user SQL, statement timeout per txn, row cap"`.
+- [x] **Step 3: Run the tests.** Expected: the unit tests FAIL with `KeyError: 'truncated'`.
+- [x] **Step 4: Implement.** Wire `get_readonly_engine()` into `_build_query_service_sync`.
+- [x] **Step 5: Verify.** Run `python -m pytest -q` (pass), then `python -m pytest -m integration tests/test_integration.py -k readonly` (pass, after Task 0 Step 2).
+- [x] **Step 6: Commit.** Run `git commit -m "feat: read-only role for user SQL, statement timeout per txn, row cap"`.
 
 ---
 
@@ -220,7 +220,7 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
   4. Reject any function whose lowercased name is in `DANGEROUS_FUNCTIONS`: `exp.Anonymous.name` for unknown functions, `type(node).sql_name()` for known ones.
 - Whitelist: add `{cte.alias for cte in tree.find_all(exp.CTE)}` to the valid tables.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `check_safety("SELECT * FROM orders WHERE status = 'created'")["safe"] is True`
   - `check_safety("SELECT 1 UNION SELECT 2")["safe"] is True`
   - `check_safety("SELECT * INTO stolen FROM customers")["safe"] is False`
@@ -228,10 +228,10 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
   - `check_safety("SELECT pg_terminate_backend(123)")["safe"] is False`
   - `check_safety("WITH d AS (DELETE FROM orders RETURNING *) SELECT * FROM d")["safe"] is False`
   - `check_whitelist("WITH t AS (SELECT customer_id FROM customers) SELECT customer_id FROM t")["allowed"] is True`
-- [ ] **Step 2: Run the tests.** `python -m pytest tests/test_validator.py -v`. Expected: the `'created'`, INTO, pg_sleep and CTE-whitelist tests FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest tests/test_validator.py -v`. Everything passes, including the original 13 tests.
-- [ ] **Step 5: Commit.** Run `git commit -m "fix(security): block SELECT INTO, dangerous functions, DML in CTEs; allow UNION/CTE"`.
+- [x] **Step 2: Run the tests.** `python -m pytest tests/test_validator.py -v`. Expected: the `'created'`, INTO, pg_sleep and CTE-whitelist tests FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest tests/test_validator.py -v`. Everything passes, including the original 13 tests.
+- [x] **Step 5: Commit.** Run `git commit -m "fix(security): block SELECT INTO, dangerous functions, DML in CTEs; allow UNION/CTE"`.
 
 ---
 
@@ -249,14 +249,14 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
   - `UNSUPPORTED_MESSAGE: str` in `langgraph_router.py`. Move the existing "This system can only answer questions about existing data..." text into it and reuse it in `fallback_node`.
   - Graph: a new entry node `write_guard`, which normalizes with `deps["normalizer"]`. Its conditional edge goes to `"unsupported"` (new node: `source="unsupported"`, `sql=None`, `error=UNSUPPORTED_MESSAGE`) or to `"preprocess"`.
 
-- [ ] **Step 1: Write the failing tests.** Pass `build_router(llm_client=FakeClient())` (reuse the fake from `test_router_fallback_uses_injected_client`) so no network is used.
+- [x] **Step 1: Write the failing tests.** Pass `build_router(llm_client=FakeClient())` (reuse the fake from `test_router_fallback_uses_injected_client`) so no network is used.
   - for `q` in `["delete all customers", "can you please delete customers", "update the price of products", "drop table orders"]`: `source == "unsupported"` and `sql is None`
   - for `q` in `["show deleted orders", "orders created this year"]`: `source != "unsupported"`
   - unit: `is_write_request("removed items list") is False`
-- [ ] **Step 2: Run the tests.** Expected: "delete all customers" FAILS (source is `compiled`).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest tests/test_router.py -v` (pass).
-- [ ] **Step 5: Commit.** Run `git commit -m "fix: reject write requests instead of rewriting them to SELECT *"`.
+- [x] **Step 2: Run the tests.** Expected: "delete all customers" FAILS (source is `compiled`).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest tests/test_router.py -v` (pass).
+- [x] **Step 5: Commit.** Run `git commit -m "fix: reject write requests instead of rewriting them to SELECT *"`.
 
 ---
 
@@ -275,14 +275,14 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
     - run fuzzy matching only when `len(word) >= MIN_FUZZY_LEN`
     - if a probe still mislinks, add the word to a module-level `LINK_IGNORE: frozenset[str]` instead of raising `MATCH_THRESHOLD`
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_linker_ignores_stopword_in` (tokenize with `QueryTokenizer` → `to_schema_links`): for "list customers in india", `"products" not in links` and `"customers" in links`.
   - `test_linker_cwd_independent`: `monkeypatch.chdir(tmp_path)`, then `SchemaLinker()` constructs without `FileNotFoundError`.
   - router (fake LLM client): for "list customers in india", `"products" not in result["sql"]` and `"customers.country" in result["sql"]`.
-- [ ] **Step 2: Run the tests.** Expected: the first and third FAIL (`products.rating` is linked from "in": WRatio 90).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest -q`. Everything passes, including `test_integration_smoke` ("customer city", "employee department") and `test_date_token_not_fuzzy_matched`.
-- [ ] **Step 5: Commit.** Run `git commit -m "fix: schema linker ignores stop words and short fuzzy tokens"`.
+- [x] **Step 2: Run the tests.** Expected: the first and third FAIL (`products.rating` is linked from "in": WRatio 90).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest -q`. Everything passes, including `test_integration_smoke` ("customer city", "employee department") and `test_date_token_not_fuzzy_matched`.
+- [x] **Step 5: Commit.** Run `git commit -m "fix: schema linker ignores stop words and short fuzzy tokens"`.
 
 ---
 
@@ -301,15 +301,15 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
   - `_find_categorical_column(proper_noun, schema_links, schema)` matches the lowercased noun against the union of values of **all keys that share a column name**, then picks that column on a linked table. This keeps "customers in india" filtering `customers.country` even though customers only contain USA.
   - `build_prompt` adds a "Known values" block listing each `table.column: v1, v2, ...` and the rule line: `Compare text values case-insensitively: LOWER(column) = LOWER('value').`
 
-- [ ] **Step 1: Change `test_sql_compiler`'s first assertion.** It becomes `"WHERE LOWER(orders.status) = LOWER('shipped')"`. Decision: the data is mixed-case (`'Shipped'`), so the test was wrong, not the compiler.
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 1: Change `test_sql_compiler`'s first assertion.** It becomes `"WHERE LOWER(orders.status) = LOWER('shipped')"`. Decision: the data is mixed-case (`'Shipped'`), so the test was wrong, not the compiler.
+- [x] **Step 2: Write the failing tests:**
   - `compile_via_template("filter", {"where": [{"column": "orders.status", "operator": "=", "value": "shipped"}]}, {"orders": []})` contains `LOWER(orders.status) = LOWER('shipped')`
   - `"Customer Support" in build_prompt("q", {}, "filter", {})` and `"LOWER(" in` it
   - integration: `/query` for "show employees in sales department" → `row_count == 14`
-- [ ] **Step 3: Run the tests.** Expected: the template and prompt tests FAIL.
-- [ ] **Step 4: Implement.**
-- [ ] **Step 5: Verify.** Run `python -m pytest -q` (all pass).
-- [ ] **Step 6: Commit.** Run `git commit -m "fix: consistent case-insensitive filters; categorical values match data"`.
+- [x] **Step 3: Run the tests.** Expected: the template and prompt tests FAIL.
+- [x] **Step 4: Implement.**
+- [x] **Step 5: Verify.** Run `python -m pytest -q` (all pass).
+- [x] **Step 6: Commit.** Run `git commit -m "fix: consistent case-insensitive filters; categorical values match data"`.
 
 ---
 
@@ -326,15 +326,15 @@ ALTER ROLE nl2sql_readonly SET statement_timeout = '10s';
   - `score_confidence(intent_confidence, linked, entities, intent, ir=None, weights=None, template_used: bool = False)`. The IR signal is `1.0` when `template_used`. `compile_node` passes `template_used=(ir is None)`.
   - `_clean_llm_sql(text: str) -> str` in `fallback_handler.py`: strips a leading ```` ```sql ```` / ```` ``` ```` fence and the closing fence, and drops anything after the first `;`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - router (fake LLM): for "top 5 products by price", the SQL contains `ORDER BY products.price DESC`, `LIMIT 5` and `products.product_name`
   - the existing `test_template_top_n_limit` (default `ORDER BY products.rating DESC`) still passes
   - `score_confidence(0.9, {"customers": {"score": 100}}, {}, "lookup", None, template_used=True)[0] == 0.965`
   - `test_fallback_strips_sql_fence`: `_clean_llm_sql("```sql\nSELECT * FROM customers;\n```") == "SELECT * FROM customers;"`
-- [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
-- [ ] **Step 5: Commit.** Run `git commit -m "fix: top_n orders by the requested column; templates get IR confidence"`.
+- [x] **Step 2: Run the tests.** Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
+- [x] **Step 5: Commit.** Run `git commit -m "fix: top_n orders by the requested column; templates get IR confidence"`.
 
 ---
 
