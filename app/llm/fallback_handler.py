@@ -1,17 +1,17 @@
-import os
-
+from app.config import get_settings
 from app.llm.prompt_builder import build_prompt
 
 
 def call_llm_fallback(raw_query: str, schema_links: dict, intent: str, entities: dict, client=None) -> dict:
+    settings = get_settings()
     if client is None:
         from openai import OpenAI
-        client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+        client = OpenAI(api_key=settings.openai_api_key)
 
     prompt = build_prompt(raw_query, schema_links, intent, entities)
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=settings.openai_model,
             max_tokens=300,
             messages=[{"role": "user", "content": prompt}],
         )

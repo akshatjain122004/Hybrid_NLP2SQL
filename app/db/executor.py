@@ -1,10 +1,8 @@
-from dotenv import load_dotenv
-load_dotenv()
-
-import os
 import time
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError, OperationalError
+
+from app.config import get_settings
 
 DEFAULT_TIMEOUT_SECONDS = 10
 _engine = None
@@ -13,7 +11,7 @@ _engine = None
 def get_engine(database_url: str = None, pool_size: int = 5):
     global _engine
     if _engine is None:
-        database_url = database_url or os.environ.get("DATABASE_URL")
+        database_url = database_url or get_settings().database_url
         if not database_url:
             raise RuntimeError("DATABASE_URL not set -- cannot create DB engine")
         _engine = create_engine(database_url, pool_size=pool_size, pool_pre_ping=True)

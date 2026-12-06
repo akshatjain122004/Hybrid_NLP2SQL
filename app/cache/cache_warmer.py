@@ -1,13 +1,11 @@
-from dotenv import load_dotenv
-load_dotenv()
-
-import os
 import json
 from pathlib import Path
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 from sentence_transformers import SentenceTransformer
+
+from app.config import get_settings
 
 _model = None
 
@@ -23,8 +21,9 @@ COLLECTION_NAME = "nl_sql_cache"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 
 def get_qdrant_client(location: str = "server", host: str = None, port: int = 6333) -> QdrantClient:
-    api_key = os.environ.get("QDRANT_API_KEY")
-    cloud_url = os.environ.get("QDRANT_URL")
+    settings = get_settings()
+    api_key = settings.qdrant_api_key
+    cloud_url = settings.qdrant_url
 
     if location == ":memory:":
         return QdrantClient(location=":memory:")
@@ -32,7 +31,7 @@ def get_qdrant_client(location: str = "server", host: str = None, port: int = 63
     if location == "server":
         if cloud_url and api_key:
             return QdrantClient(url=cloud_url, api_key=api_key)
-        host = host or os.environ.get("QDRANT_HOST", "localhost")
+        host = host or "localhost"
         return QdrantClient(host=host, port=port)
 
     return QdrantClient(path=location)
