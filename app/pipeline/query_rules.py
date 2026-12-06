@@ -165,6 +165,23 @@ def drop_value_words(linked: dict, filters: List[dict]) -> dict:
     return {word: match for word, match in linked.items() if word not in words}
 
 
+def _table_qualified_column(table_word: str, column_word: str, schema: dict, linker) -> Optional[str]:
+    """"employee department" -> employees.department: the first word names a table and the
+    second is (or ends) one of that table's columns."""
+    singular = table_word[:-3] + "y" if table_word.endswith("ies") else table_word.rstrip("s")
+    for form in (table_word, singular):
+        match = linker.link_token(form)
+        if not match:
+            continue
+        for cand in _candidates(match):
+            table = cand.get("table")
+            if table and not cand.get("column"):
+                home = _rehome(column_word, [table], schema)
+                if home:
+                    return f"{home[0]}.{home[1]}"
+    return None
+
+
 def resolve_group_column(normalized_query: str, schema_links: dict, schema: dict, linker) -> Optional[str]:
     """The column after "by / per / each / every": "orders by status" -> orders.status,
     "by payment method" -> payments.payment_method (two words tried as one column first)."""
@@ -177,6 +194,10 @@ def resolve_group_column(normalized_query: str, schema_links: dict, schema: dict
             exact = linker.synonym_match(bigram)
             if exact and exact.get("column"):
                 return f"{exact['table']}.{exact['column']}"
+            # "per employee department": a table word qualifying one of its own columns
+            qualified = _table_qualified_column(first, second, schema, linker)
+            if qualified:
+                return qualified
         for form in (first, first[:-3] + "y" if first.endswith("ies") else first.rstrip("s")):
             match = linker.link_token(form)
             if not match:

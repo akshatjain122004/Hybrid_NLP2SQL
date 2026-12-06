@@ -5,5 +5,6 @@
   "payments.payment_status": ["Failed", "Completed", "Pending"],
   "suppliers.country": ["Brazil", "Australia", "UK", "Germany", "Japan", "Canada", "China", "India", "France", "USA"],
   "customers.country": ["USA"],
+  "customers.city": ["Dallas", "Houston", "San Diego", "Phoenix", "San Jose", "Chicago", "New York", "Austin", "Philadelphia", "Los Angeles"],
   "categories.category_name": ["Category 1", "Category 2", "Category 3", "Category 4", "Category 5", "Category 6", "Category 7", "Category 8", "Category 9", "Category 10", "Category 11", "Category 12", "Category 13", "Category 14", "Category 15", "Category 16", "Category 17", "Category 18", "Category 19", "Category 20", "Category 21", "Category 22", "Category 23", "Category 24", "Category 25", "Category 26", "Category 27", "Category 28", "Category 29", "Category 30", "Category 31", "Category 32", "Category 33", "Category 34", "Category 35", "Category 36", "Category 37", "Category 38", "Category 39", "Category 40", "Category 41", "Category 42", "Category 43", "Category 44", "Category 45", "Category 46", "Category 47", "Category 48", "Category 49", "Category 50"]
 }

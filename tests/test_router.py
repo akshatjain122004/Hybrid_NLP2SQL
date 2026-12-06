@@ -241,3 +241,30 @@ def test_second_holdout_questions(offline_router, query, must, must_not):
         assert part in sql, sql
     for part in must_not:
         assert part not in sql, sql
+
+
+# Found while writing the project report (2026-12-07): the compiler answered confidently but
+# dropped the city filter, so the LLM never got a chance to fix it.
+@pytest.mark.parametrize("query, condition", [
+    ("How many customers are from Chicago?", "LOWER(customers.city) = LOWER('chicago')"),
+    ("list customers in new york", "LOWER(customers.city) = LOWER('new york')"),
+    ("customers from San Diego", "LOWER(customers.city) = LOWER('san diego')"),
+])
+def test_city_filter_is_kept(offline_router, query, condition):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert condition in sql
+
+
+# Same session: "per employee department" grouped by employee_name, the name column of the
+# table word, instead of the department column that follows it.
+@pytest.mark.parametrize("query", [
+    "Average order amount per employee department",
+    "average order amount by employee department",
+])
+def test_group_by_column_named_after_table_word(offline_router, query):
+    state, sql = _run(offline_router, query)
+    assert state["source"] == "compiled", state.get("confidence")
+    assert "GROUP BY employees.department" in sql
+    assert "AVG(orders.total_amount)" in sql
+    assert "employee_name" not in sql
