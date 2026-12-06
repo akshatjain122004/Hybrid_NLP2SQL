@@ -6,6 +6,7 @@ so /query keeps answering through the compiler/LLM path.
 import logging
 import re
 import uuid
+from functools import lru_cache
 from typing import Optional
 
 from qdrant_client.models import Distance, PointStruct, VectorParams
@@ -13,6 +14,8 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 from app.cache.cache_warmer import collection_name, get_qdrant_client
 from app.cache.embeddings import embed_one, embedding_dim
 from app.config import get_settings
+from app.pipeline.categorical_values import load_categorical_values
+from app.pipeline.entity_extractor import RELATIVE_DATE_PATTERNS, SUPERLATIVE_ASC, SUPERLATIVE_DESC
 
 logger = logging.getLogger("nl2sql.cache")
 
@@ -21,8 +24,32 @@ def _miss(score: float = 0.0, error: Optional[str] = None) -> dict:
     return {"hit": False, "score": score, "sql": None, "matched_query": None, "error": error}
 
 
-def _extract_numbers(text: str) -> set:
-    return set(re.findall(r"\d+", text))
+@lru_cache(maxsize=1)
+def _phrase_pattern() -> re.Pattern:
+    """One whole-word alternation of every categorical value and relative date phrase,
+    longest first, so "customer support" wins over any shorter overlapping value."""
+    phrases = {v.lower() for values in load_categorical_values().values() for v in values}
+    phrases |= set(RELATIVE_DATE_PATTERNS)
+    alternation = "|".join(re.escape(p) for p in sorted(phrases, key=len, reverse=True))
+    return re.compile(rf"\b(?:{alternation})\b")
+
+
+def extract_literals(text: str) -> frozenset:
+    """
+    The parts of a question that change its answer but that embeddings weight weakly:
+    numbers ("top 5" vs "top 10"), categorical values ("shipped" vs "cancelled"), relative
+    date phrases ("this month" vs "last month") and sort direction ("top" vs "bottom").
+    Two questions may share cached SQL only when these sets are equal.
+    """
+    lower = text.lower()
+    literals = set(re.findall(r"\d+(?:\.\d+)?", lower))
+    literals |= set(_phrase_pattern().findall(lower))
+    words = set(re.findall(r"[a-z]+", lower))
+    if words & SUPERLATIVE_DESC:
+        literals.add("dir:desc")
+    elif words & SUPERLATIVE_ASC:
+        literals.add("dir:asc")
+    return frozenset(literals)
 
 
 def check_cache(query: str, client=None, threshold: Optional[float] = None) -> dict:
@@ -42,9 +69,9 @@ def check_cache(query: str, client=None, threshold: Optional[float] = None) -> d
     if top.score < threshold:
         return _miss(score=top.score)
 
-    # Embeddings weight numeric literals weakly -- "40%" vs "10%" can score as
-    # near-identical even though they change the query's meaning entirely.
-    if _extract_numbers(query) != _extract_numbers(top.payload["nl"]):
+    # Embeddings weight literals weakly -- "shipped" vs "cancelled" orders, "top" vs
+    # "bottom" 5 can score as near-identical while needing different SQL.
+    if extract_literals(query) != extract_literals(top.payload["nl"]):
         return _miss(score=top.score)
 
     return {"hit": True, "score": top.score, "sql": top.payload["sql"],

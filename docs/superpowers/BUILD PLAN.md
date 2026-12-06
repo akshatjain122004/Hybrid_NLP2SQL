@@ -385,15 +385,15 @@ Run after Task 10. Each task is measured by the same offline eval from B1.
 
   It replaces `_extract_numbers`. `check_cache` returns a miss when `extract_literals(query) != extract_literals(top.payload["nl"])`.
 
-- [ ] **Step 1: Write the failing tests.** Use an in-memory client seeded with `add_to_cache("orders that are shipped", "SELECT ...")` and `add_to_cache("top 5 products by rating", "SELECT ...")`.
+- [x] **Step 1: Write the failing tests.** Use an in-memory client seeded with `add_to_cache("orders that are shipped", "SELECT ...")` and `add_to_cache("top 5 products by rating", "SELECT ...")`.
   - `check_cache("orders that are cancelled", client, threshold=0.5)["hit"] is False`
   - `check_cache("bottom 5 products by rating", client, threshold=0.5)["hit"] is False`
   - `check_cache("orders from last month", ...)` vs a seed "orders from this month" → miss
   - `check_cache("orders that are shipped", client)["hit"] is True`
-- [ ] **Step 2: Run the tests.** Expected: the cancelled/bottom/month tests FAIL (embeddings score them as near-duplicates).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
-- [ ] **Step 5: Commit.** Run `git commit -m "fix: cache never matches questions with different literals"`.
+- [x] **Step 2: Run the tests.** Expected: the cancelled/bottom/month tests FAIL (embeddings score them as near-duplicates).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Verify.** Run `python -m pytest -q` (all pass).
+- [x] **Step 5: Commit.** Run `git commit -m "fix: cache never matches questions with different literals"`.
 
 ### Task B3: Grow and verify the seed cache; warm without skipping new seeds
 

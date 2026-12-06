@@ -81,3 +81,48 @@ def test_unset_location_falls_back_to_memory(monkeypatch):
     monkeypatch.setattr(cw, "get_settings", lambda: Settings())
     client = cw.get_qdrant_client()
     assert client.get_collections().collections == []
+
+
+# --- Task B2: the cache never matches questions whose literals differ ------------------
+
+
+@pytest.fixture(scope="module")
+def literal_cache():
+    client = get_qdrant_client(":memory:")
+    add_to_cache("orders that are shipped", "SELECT * FROM orders WHERE LOWER(status) = LOWER('Shipped')", client=client)
+    add_to_cache("top 5 products by rating", "SELECT * FROM products ORDER BY rating DESC LIMIT 5", client=client)
+    add_to_cache("orders from this month", "SELECT * FROM orders WHERE order_date >= date_trunc('month', now())", client=client)
+    yield client
+    client.close()
+
+
+def test_different_status_value_is_miss(literal_cache):
+    assert check_cache("orders that are cancelled", literal_cache, threshold=0.5)["hit"] is False
+
+
+def test_opposite_superlative_is_miss(literal_cache):
+    assert check_cache("bottom 5 products by rating", literal_cache, threshold=0.5)["hit"] is False
+
+
+def test_different_date_phrase_is_miss(literal_cache):
+    assert check_cache("orders from last month", literal_cache, threshold=0.5)["hit"] is False
+
+
+def test_same_literals_still_hit(literal_cache):
+    result = check_cache("orders that are shipped", literal_cache)
+    assert result["hit"] is True
+    assert "Shipped" in result["sql"]
+
+
+def test_extract_literals():
+    from app.cache.semantic_cache import extract_literals
+
+    assert extract_literals("Top 5 SHIPPED orders this month") == frozenset(
+        {"5", "shipped", "this month", "dir:desc"})
+    assert extract_literals("lowest rated products") == frozenset({"dir:asc"})
+    assert extract_literals("customers in the USA") == frozenset({"usa"})
+    assert extract_literals("show all customers") == frozenset()
+    # whole words only: "cash" must not match inside "cashback", "uk" not inside "ukulele"
+    assert extract_literals("cashback ukulele orders") == frozenset()
+    # longest value wins: "customer support" is one literal, not also "support"-anything
+    assert "customer support" in extract_literals("employees in customer support")
