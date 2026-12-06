@@ -1,4 +1,18 @@
+import re
+
 from app.config import get_settings
+
+_FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```\s*$")
+
+
+def _clean_llm_sql(text: str) -> str:
+    """Strip a markdown fence (```sql ... ```) and anything after the first ';'."""
+    text = _FENCE.sub("", text.strip()).strip()
+    if text.lower().startswith("sql\n") or text.lower().startswith("sql "):
+        text = text[3:].strip()
+    if ";" in text:
+        text = text[: text.index(";") + 1]
+    return text.strip()
 from app.llm.prompt_builder import build_prompt
 
 
@@ -18,9 +32,7 @@ def call_llm_fallback(raw_query: str, schema_links: dict, intent: str, entities:
     except Exception as e:
         return {"sql": None, "tokens": None, "error": f"LLM fallback unavailable: {e}"}
 
-    text = response.choices[0].message.content.strip().strip("`")
-    if text.lower().startswith("sql"):
-        text = text[3:].strip()
+    text = _clean_llm_sql(response.choices[0].message.content)
 
     usage = getattr(response, "usage", None)
     tokens = {

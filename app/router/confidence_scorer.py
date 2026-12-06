@@ -26,21 +26,23 @@ def entity_completeness(intent: str, entities: dict) -> float:
     return filled / len(required)
 
 
-def ir_completeness(ir) -> float:
+def ir_completeness(ir, template_used: bool = False) -> float:
+    if template_used:  # a matched template is a complete, hand-written query shape
+        return 1.0
     if ir is None:
         return 0.0
     return 1.0 if (ir.from_ and ir.select) else 0.0
 
 
 def score_confidence(intent_confidence: float, linked: dict, entities: dict,
-                      intent: str, ir=None, weights: dict = None):
+                      intent: str, ir=None, weights: dict = None, template_used: bool = False):
     """Returns (score: float 0-1, signals: dict) -- signals returned for debugging/tuning."""
     weights = weights or DEFAULT_WEIGHTS
     signals = {
         "intent": intent_confidence,
         "schema": schema_link_score(linked),
         "entities": entity_completeness(intent, entities),
-        "ir": ir_completeness(ir),
+        "ir": ir_completeness(ir, template_used),
     }
     score = sum(signals[k] * weights[k] for k in weights)
     return round(score, 4), signals

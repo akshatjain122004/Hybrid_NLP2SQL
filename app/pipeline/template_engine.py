@@ -54,6 +54,12 @@ def fill_template(template: dict, entities: dict, schema_links: dict) -> str:
 
     elif template["intent"] == "top_n":
         order_col = entities.get("order_by", template.get("default_order_by"))
+        # show the row's identifying columns, not just the column being ranked
+        if template.get("default_select"):
+            cols = [c.strip() for c in template["default_select"].split(",")]
+            if order_col and order_col not in cols:
+                cols.append(order_col)
+            select = ", ".join(cols)
         order_dir = entities.get("order_dir", "DESC")
         limit = entities.get("limit", template.get("default_limit", 10))
         order_clause = f" ORDER BY {order_col} {order_dir}"

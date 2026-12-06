@@ -60,6 +60,19 @@ def _find_date_column(schema_links: dict, schema: dict) -> Optional[str]:
     return None
 
 
+NUMERIC_TYPES = ("decimal", "int")
+
+
+def pick_order_column(schema_links: dict, schema: dict) -> Optional[str]:
+    """First linked numeric column that isn't a key ("top 5 products by price" -> products.price)."""
+    for table, cols in schema_links.items():
+        types = schema["tables"].get(table, {}).get("columns", {})
+        for col in cols:
+            if types.get(col) in NUMERIC_TYPES and not col.endswith("_id"):
+                return f"{table}.{col}"
+    return None
+
+
 def translate_entities(intent: str, raw_entities: dict, schema_links: dict, schema: dict) -> dict:
     entities = {}
 
@@ -80,6 +93,9 @@ def translate_entities(intent: str, raw_entities: dict, schema_links: dict, sche
         if raw_entities.get("numbers"):
             entities["limit"] = raw_entities["numbers"][0]
         entities["order_dir"] = raw_entities.get("order_dir") or "DESC"
+        order_col = pick_order_column(schema_links, schema)
+        if order_col:
+            entities["order_by"] = order_col
 
     return entities
 
@@ -139,7 +155,8 @@ def compile_node(state, deps):
         ir = build_ir(intent, entities, schema_links, deps["graph"])
         sql = compile_sql(ir)
 
-    confidence, signals = score_confidence(state["intent_confidence"], state["_linked"], entities, intent, ir)
+    confidence, signals = score_confidence(state["intent_confidence"], state["_linked"], entities, intent, ir,
+                                           template_used=(ir is None))
     return {**state, "sql": sql, "confidence": confidence, "signals": signals}
 
 
