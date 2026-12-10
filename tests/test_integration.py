@@ -1,4 +1,4 @@
-"""Tests that hit real services (Neon, Qdrant, OpenAI). Run: python -m pytest -m integration"""
+"""Tests that hit real services (Neon (incl. the pgvector cache), OpenAI). Run: python -m pytest -m integration"""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -88,3 +88,27 @@ def test_llm_department_filter_matches_mixed_case_data():
         data = client.post("/query", json={"query": "show employees in sales department"}).json()
         assert data["success"] is True, data
         assert data["row_count"] == 14, data["sql"]
+
+
+@pytest.mark.integration
+def test_pgvector_store_round_trip_on_neon():
+    """The real SQL path: extension, table, upsert, cosine search, literal guard, read-only role locked out."""
+    from sqlalchemy import text
+    from app.cache.semantic_cache import add_to_cache, check_cache
+    from app.cache.vector_store import PgVectorStore
+    from app.db.executor import get_engine, get_readonly_engine
+
+    store = PgVectorStore(get_engine(), table="semantic_cache_itest")
+    try:
+        assert add_to_cache("orders that are shipped", "SELECT 1", client=store)
+        assert add_to_cache("orders that are shipped", "SELECT 1", client=store)  # new uuid -> 2 rows
+        assert store.count() == 2
+        hit = check_cache("orders that are shipped", client=store)
+        assert hit["hit"] is True and hit["score"] > 0.999
+        assert check_cache("orders that are cancelled", client=store, threshold=0.5)["hit"] is False
+        with pytest.raises(Exception):
+            with get_readonly_engine().connect() as conn:
+                conn.execute(text("SELECT * FROM semantic_cache_itest"))
+    finally:
+        with get_engine().begin() as conn:
+            conn.execute(text("DROP TABLE IF EXISTS semantic_cache_itest"))

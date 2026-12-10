@@ -1,7 +1,7 @@
 # CLAUDE.md — Hybrid NL2SQL
 
 Natural-language → PostgreSQL API for an e-commerce database. FastAPI + LangGraph, Neon Postgres,
-Qdrant semantic cache (local in dev, Qdrant Cloud in production).
+semantic cache in the same Neon database (pgvector table `semantic_cache`).
 
 **Primary goal: answer without the LLM.** The order is fixed: semantic cache → own logic
 (templates / IR compiler) → OpenAI last. Success is measured by `python scripts/eval_bypass.py`
@@ -25,13 +25,13 @@ The project is developed on **both Windows and Linux** from the same folder.
 
 ```bash
 python -m pytest -q                      # unit tests, no network (integration excluded)
-python -m pytest -m integration -v       # hits Neon, Qdrant Cloud, OpenAI (needs .env)
+python -m pytest -m integration -v       # hits Neon (incl. the pgvector cache) and OpenAI (needs .env)
 uvicorn app.main:app --reload --port 8000  # UI at http://localhost:8000/ (after plan Task 11)
-python -m app.cache.cache_warmer         # seed Qdrant with data/seed_cache/nl_sql_pairs.json
+python -m app.cache.cache_warmer         # load data/seed_cache/nl_sql_pairs.json into the pgvector cache
 python scripts/eval_bypass.py            # offline: how many probe queries avoid the LLM
 python scripts/verify_seed_cache.py      # every seed SQL runs on the read-only DB role
 docker build -f docker/Dockerfile -t nl2sql .
-docker compose -f docker/docker-compose.yml up --build   # API + local Qdrant server (secrets from .env)
+docker compose -f docker/docker-compose.yml up --build   # the production image locally (secrets from .env)
 ```
 
 Never use a venv from the other OS. Never write `requirements*.txt` with PowerShell `>`
@@ -50,8 +50,8 @@ Windows virtualenv; don't delete it.
 
 ```
 POST /query  (app/main.py: QueryService.process)
-  1. semantic cache   app/cache/semantic_cache.py   Qdrant top-1 ≥ CACHE_THRESHOLD (0.92) and
-                                                     identical numbers in both queries → cached SQL
+  1. semantic cache   app/cache/semantic_cache.py   pgvector top-1 cosine ≥ CACHE_THRESHOLD (0.92) and
+                                                     identical literals in both queries → cached SQL
   2. LangGraph router app/router/langgraph_router.py
        write_guard → preprocess → (no tables linked → reject)
                   → compile: template_engine (schema/templates.json) else ir_builder + sql_compiler
@@ -89,7 +89,7 @@ proper nouns, ASC/DESC).
 - **Safety is layered; don't weaken any layer:** the write-request guard, the AST safety guard
   (single SELECT/UNION, no INTO/DML/DDL, no `DANGEROUS_FUNCTIONS`), the table/column whitelist,
   the read-only DB role, and READ ONLY transactions. User SQL must never run on the owner engine.
-- **Optional dependencies degrade, they don't fail:** a Qdrant error means a cache miss; a
+- **Optional dependencies degrade, they don't fail:** a cache-store error means a cache miss; a
   missing OpenAI key means `llm_unavailable`; a logging failure gets a warning. Only a failure
   of the read-only DB engine may fail a query.
 - **Every correctness bug gets a regression test using the exact natural-language query that
@@ -102,27 +102,25 @@ proper nouns, ASC/DESC).
   Never import sklearn/scipy/joblib under `app/` (~76 MiB of RAM on a 512 MB host).
 - spaCy is loaded once per process through `app.pipeline.nlp.get_nlp()`; never call `spacy.load` elsewhere.
 - Embeddings: `app/cache/embeddings.py` (fastembed, `sentence-transformers/all-MiniLM-L6-v2`, 384-d).
-  Changing the model means re-seeding the Qdrant collection.
+  Changing the model means re-seeding the cache: the `vector(384)` column and every stored
+  vector depend on it.
 - Line endings are LF (`.gitattributes`). If `git status` shows every file modified after
   working on Windows, it's CRLF noise: run `git add --renormalize .`.
 
 ## Environment variables (`.env`, never committed; template in `.env.example`)
 
-`DATABASE_URL` (owner, for logs) · `READONLY_DATABASE_URL` (role `nl2sql_readonly`, user SQL) ·
-`QDRANT_PATH` (dev: `.qdrant_data`, embedded on-disk Qdrant, no server, **one process only**) ·
-`QDRANT_URL` (server: `http://localhost:6333` via compose, or `https://…cloud.qdrant.io` in prod; wins over `QDRANT_PATH`) ·
-`QDRANT_API_KEY` · `QDRANT_COLLECTION` (default `nl_sql_cache`) · `OPENAI_API_KEY` ·
+`DATABASE_URL` (owner: logs, review queue, semantic cache) · `READONLY_DATABASE_URL` (role `nl2sql_readonly`, user SQL) ·
+`OPENAI_API_KEY` ·
 `OPENAI_MODEL` (default `gpt-4o-mini`) · `CORS_ORIGINS` (comma-separated; empty = same-origin) ·
 `MAX_RESULT_ROWS` (1000) · `STATEMENT_TIMEOUT_S` (10) · `CACHE_THRESHOLD` (0.92)
 
 ## Gotchas
 
-- **Local Qdrant first.** Embedded mode (`QDRANT_PATH`) locks its folder: stop uvicorn before
-  running `cache_warmer` or `migrate_qdrant.py` against it. Move to the cloud with
-  `scripts/migrate_qdrant.py`, which copies the learned points too, not just the seeds.
-- **Qdrant Cloud free clusters are suspended and then deleted after inactivity.** That's how the
-  first cluster was lost. `.github/workflows/qdrant-keepalive.yml` pings it every 2 days; if
-  that job fails, recreate the cluster and re-migrate or re-warm.
+- **The cache is a table on the owner engine** (`app/cache/vector_store.py`). It is created with
+  the `vector` extension on first write. `nl2sql_readonly` has no grant on it, and it is not in
+  `schema/schema.json`, so user SQL can never read it. Unit tests get a `MemoryStore` through an
+  autouse fixture in `tests/conftest.py`; a unit test that writes to the real cache is a bug.
+  Until 2026-12 the cache lived in Qdrant Cloud; `scripts/migrate_qdrant_to_pgvector.py` did the one-off copy.
 - The cache only returns SQL when the literals match (numbers, status/category values, date
   phrases, highest vs lowest); see `semantic_cache.extract_literals`. Keep that guard whenever
   you touch cache matching.
@@ -131,7 +129,7 @@ proper nouns, ASC/DESC).
   so `/health` answers instantly for Render. `/ready` checks the real dependencies.
 - `python-dotenv`'s `find_dotenv()` crashes when code is piped via stdin. `app/config.py`
   passes an explicit path for this reason.
-- **Deploy:** Render free web service (`render.yaml`, Docker from GitHub) + Neon free + Qdrant
-  Cloud free. Render's disk is ephemeral, so never use `QDRANT_PATH` in production. Keep the image
+- **Deploy:** Render free web service (`render.yaml`, Docker from GitHub) + Neon free (data,
+  logs and cache). Render's disk is ephemeral, so nothing may be stored locally. Keep the image
   **torch-free and under 1 GB**; RSS must stay under about 450 MiB on the 512 MB instance. The first
   Windows build was about 20 GB because the UTF-16 requirements pulled CUDA torch and `nvidia-*` wheels.

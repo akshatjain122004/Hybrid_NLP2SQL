@@ -247,10 +247,11 @@ def test_template_no_match_falls_back_to_none():
     sql = compile_via_template("lookup", {}, {"customers": [], "payments": []})
     assert sql is None
     
-from app.cache.cache_warmer import warm_cache, get_qdrant_client
+from app.cache.cache_warmer import warm_cache
+from app.cache.vector_store import get_cache_store
 from app.cache.semantic_cache import check_cache
 
-_cache_client = get_qdrant_client(location=":memory:")
+_cache_client = get_cache_store(":memory:")
 warm_cache(client=_cache_client)
 
 def test_cache_hit_on_paraphrase():
@@ -469,7 +470,7 @@ def test_api_empty_query_rejected():
 from app.cache.semantic_cache import add_to_cache
 
 def test_cache_learns_from_llm_fallback():
-    engine = get_qdrant_client(location=":memory:")
+    engine = get_cache_store(":memory:")
     warm_cache(client=engine)
 
     query = "revenue split across product categories"

@@ -29,10 +29,6 @@ def _resolve_path(value: Optional[str]) -> Optional[str]:
 class Settings:
     database_url: Optional[str] = None
     readonly_database_url: Optional[str] = None
-    qdrant_url: Optional[str] = None
-    qdrant_api_key: Optional[str] = None
-    qdrant_path: Optional[str] = None
-    qdrant_collection: str = "nl_sql_cache"
     openai_api_key: Optional[str] = None
     openai_model: str = "gpt-4o-mini"
     cors_origins: tuple = ()
@@ -47,10 +43,6 @@ class Settings:
         return cls(
             database_url=_str("DATABASE_URL"),
             readonly_database_url=_str("READONLY_DATABASE_URL"),
-            qdrant_url=_str("QDRANT_URL"),
-            qdrant_api_key=_str("QDRANT_API_KEY"),
-            qdrant_path=_resolve_path(_str("QDRANT_PATH")),
-            qdrant_collection=_str("QDRANT_COLLECTION") or cls.qdrant_collection,
             openai_api_key=_str("OPENAI_API_KEY"),
             openai_model=_str("OPENAI_MODEL") or cls.openai_model,
             cors_origins=tuple(o.strip() for o in cors.split(",") if o.strip()) if cors else (),

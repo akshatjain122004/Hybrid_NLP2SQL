@@ -1,17 +1,18 @@
-import json
+import uuid
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-from app.cache.cache_warmer import SEED_PATH, get_qdrant_client, warm_cache
+from app.cache.cache_warmer import warm_cache
 from app.cache.semantic_cache import add_to_cache, check_cache
-from app.config import get_settings
+from app.cache.vector_store import MemoryStore, get_cache_store
 
 
-class BrokenQdrant:
-    """Stands in for an unreachable cluster: every network call fails like the deleted one did."""
+class BrokenStore:
+    """Stands in for an unreachable database: every call fails like a dropped connection."""
 
-    def query_points(self, *args, **kwargs):
+    def search(self, *args, **kwargs):
         raise ConnectionResetError("[Errno 104] Connection reset by peer")
 
     def upsert(self, *args, **kwargs):
@@ -19,32 +20,34 @@ class BrokenQdrant:
 
 
 def test_check_cache_unreachable_is_miss():
-    result = check_cache("show all customers", client=BrokenQdrant())
+    result = check_cache("show all customers", client=BrokenStore())
     assert result["hit"] is False
     assert result["sql"] is None
     assert "reset" in result["error"]
 
 
-def test_check_cache_missing_collection_is_miss():
-    client = get_qdrant_client(":memory:")  # fresh, never warmed -> collection does not exist
-    result = check_cache("show all customers", client=client)
+def test_check_cache_empty_store_is_miss():
+    result = check_cache("show all customers", client=get_cache_store(":memory:"))
     assert result["hit"] is False
 
 
 def test_add_to_cache_failure_returns_false():
-    assert add_to_cache("show all customers", "SELECT * FROM customers;", client=BrokenQdrant()) is False
+    assert add_to_cache("show all customers", "SELECT * FROM customers;", client=BrokenStore()) is False
 
 
 def test_add_to_cache_success_returns_true():
-    client = get_qdrant_client(":memory:")
+    client = get_cache_store(":memory:")
     warm_cache(client=client)
     assert add_to_cache("customers list please", "SELECT * FROM customers;", client=client) is True
 
 
-def test_collection_name_comes_from_settings():
-    client = get_qdrant_client(":memory:")
-    warm_cache(client=client)
-    assert client.collection_exists(get_settings().qdrant_collection)
+def test_memory_store_scores_are_cosine():
+    store = MemoryStore()
+    store.upsert([{"id": "a", "vector": [1.0, 0.0], "nl": "a", "sql": "SELECT 1"},
+                  {"id": "b", "vector": [0.0, 2.0], "nl": "b", "sql": "SELECT 2"}])
+    hit = store.search([0.0, 5.0])
+    assert hit["nl"] == "b" and abs(hit["score"] - 1.0) < 1e-9
+    assert abs(store.search([1.0, 1.0])["score"] - 2 ** -0.5) < 1e-9
 
 
 class FakeRouter:
@@ -57,31 +60,19 @@ def test_service_answers_when_cache_down():
 
     engine = create_engine("sqlite:///:memory:", poolclass=StaticPool,
                            connect_args={"check_same_thread": False})
-    service = QueryService(router=FakeRouter(), qdrant_client=BrokenQdrant(),
+    service = QueryService(router=FakeRouter(), cache_store=BrokenStore(),
                            db_engine=engine, readonly_engine=engine)
     result = service.process("anything")
     assert result["execution"]["success"] is True
     assert result["source"] == "compiled"
 
 
-def test_embedded_path_persists(tmp_path):
-    path = str(tmp_path / "q")
-    client = get_qdrant_client(path)
-    seeded = warm_cache(client=client)
-    client.close()
-
-    reopened = get_qdrant_client(path)
-    assert reopened.count(get_settings().qdrant_collection).count == seeded == len(json.loads(SEED_PATH.read_text(encoding="utf-8")))
-    reopened.close()
-
-
-def test_unset_location_falls_back_to_memory(monkeypatch):
+def test_no_database_falls_back_to_memory(monkeypatch):
     from app.config import Settings
-    import app.cache.cache_warmer as cw
+    import app.config as config
 
-    monkeypatch.setattr(cw, "get_settings", lambda: Settings())
-    client = cw.get_qdrant_client()
-    assert client.get_collections().collections == []
+    monkeypatch.setattr(config, "get_settings", lambda: Settings())
+    assert isinstance(get_cache_store(), MemoryStore)
 
 
 # --- Task B2: the cache never matches questions whose literals differ ------------------
@@ -89,7 +80,7 @@ def test_unset_location_falls_back_to_memory(monkeypatch):
 
 @pytest.fixture(scope="module")
 def literal_cache():
-    client = get_qdrant_client(":memory:")
+    client = get_cache_store(":memory:")
     add_to_cache("orders that are shipped", "SELECT * FROM orders WHERE LOWER(status) = LOWER('Shipped')", client=client)
     add_to_cache("top 5 products by rating", "SELECT * FROM products ORDER BY rating DESC LIMIT 5", client=client)
     add_to_cache("orders from this month", "SELECT * FROM orders WHERE order_date >= date_trunc('month', now())", client=client)
@@ -129,38 +120,60 @@ def test_extract_literals():
     assert "customer support" in extract_literals("employees in customer support")
 
 
-# --- Task 14: local -> cloud migration keeps learned points ----------------------------
+# --- Qdrant -> pgvector migration keeps learned rows ------------------------------------
 
 def _load_migrate():
     import importlib.util
     from pathlib import Path
-    path = Path(__file__).resolve().parents[1] / "scripts" / "migrate_qdrant.py"
-    spec = importlib.util.spec_from_file_location("migrate_qdrant", path)
+    path = Path(__file__).resolve().parents[1] / "scripts" / "migrate_qdrant_to_pgvector.py"
+    spec = importlib.util.spec_from_file_location("migrate_qdrant_to_pgvector", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.migrate
 
 
-def test_migrate_copies_learned_points():
-    migrate = _load_migrate()
-    coll = get_settings().qdrant_collection
-    src, dst = get_qdrant_client(":memory:"), get_qdrant_client(":memory:")
-    warm_cache(client=src)
-    for q in ("learned question one", "learned question two", "learned question three"):
-        assert add_to_cache(q, "SELECT 1 FROM orders;", client=src)
-    total = src.count(coll).count
+def _qdrant_source():
+    from qdrant_client import QdrantClient
+    from qdrant_client.models import Distance, PointStruct, VectorParams
+    from app.cache.cache_warmer import seed_point_id
+    from app.cache.embeddings import embed
 
-    assert migrate(src, dst, coll) == total
-    assert migrate(src, dst, coll) == total  # idempotent: ids are preserved
-    assert dst.count(coll).count == total
+    src = QdrantClient(location=":memory:")
+    src.create_collection("nl_sql_cache", vectors_config=VectorParams(size=384, distance=Distance.COSINE))
+    seed, learned = "show all customers", ["learned question one", "learned question two"]
+    vectors = embed([seed, *learned])
+    points = [PointStruct(id=seed_point_id(seed), vector=vectors[0],
+                          payload={"nl": seed, "sql": "SELECT * FROM customers;"})]
+    points += [PointStruct(id=str(uuid.uuid4()), vector=v, payload={"nl": q, "sql": "SELECT 1 FROM orders;"})
+               for q, v in zip(learned, vectors[1:])]
+    src.upsert("nl_sql_cache", points=points)
+    return src
+
+
+def test_migrate_copies_seeds_and_learned_rows():
+    migrate = _load_migrate()
+    src, dst = _qdrant_source(), MemoryStore()
+
+    assert migrate(src, dst, "nl_sql_cache") == 3
+    assert migrate(src, dst, "nl_sql_cache") == 3  # idempotent: ids are preserved
+    assert dst.count() == 3
     assert check_cache("learned question two", client=dst)["hit"] is True
+    sources = sorted(row["source"] for row in dst._rows.values())
+    assert sources == ["learned", "learned", "seed"]
     src.close()
-    dst.close()
 
 
 def test_migrate_missing_source_collection_raises():
-    import pytest as _pytest
+    from qdrant_client import QdrantClient
     migrate = _load_migrate()
-    src, dst = get_qdrant_client(":memory:"), get_qdrant_client(":memory:")
-    with _pytest.raises(ValueError):
-        migrate(src, dst, "does_not_exist")
+    with pytest.raises(ValueError):
+        migrate(QdrantClient(location=":memory:"), MemoryStore(), "does_not_exist")
+
+
+def test_unit_tests_get_a_memory_store_even_with_database_url(monkeypatch):
+    """Regression: the llm_fallback API test cached 'q' -> 'SELECT 1 AS n' in the real cache."""
+    from app.config import Settings
+    import app.config as config
+
+    monkeypatch.setattr(config, "get_settings", lambda: Settings(database_url="postgresql://u:p@example.invalid/db"))
+    assert isinstance(get_cache_store(), MemoryStore)

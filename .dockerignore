@@ -12,7 +12,6 @@ tests/
 .env
 .env.*
 !.env.example
-.qdrant_data/
 .cache/
 __pycache__/
 **/__pycache__/

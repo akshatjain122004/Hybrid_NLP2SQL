@@ -1,6 +1,6 @@
 # Render Blueprint: one free Docker web service. Secrets are entered in the Render dashboard
-# (sync: false). Render's disk is ephemeral, so the cache lives in Qdrant Cloud (QDRANT_URL);
-# never set QDRANT_PATH here.
+# (sync: false). Render's disk is ephemeral, so the semantic cache lives in Neon itself
+# (pgvector table semantic_cache, reached through DATABASE_URL).
 services:
   - type: web
     name: hybrid-nl2sql
@@ -15,14 +15,8 @@ services:
         sync: false
       - key: READONLY_DATABASE_URL
         sync: false
-      - key: QDRANT_URL
-        sync: false
-      - key: QDRANT_API_KEY
-        sync: false
       - key: OPENAI_API_KEY
         sync: false
-      - key: QDRANT_COLLECTION
-        value: nl_sql_cache
       - key: OPENAI_MODEL
         value: gpt-4o-mini
       - key: CORS_ORIGINS

@@ -41,3 +41,16 @@ def fake_llm():
 def offline_router(fake_llm):
     from app.router.langgraph_router import build_router
     return build_router(llm_client=fake_llm)
+
+
+@pytest.fixture(autouse=True)
+def _unit_tests_never_touch_the_real_cache(request, monkeypatch):
+    """
+    .env sets DATABASE_URL, so get_cache_store() would hand unit tests the real pgvector table
+    in Neon -- test_api's llm_fallback test wrote 'q' -> 'SELECT 1 AS n' there on every run.
+    Outside integration tests, any store the app asks for is a throwaway MemoryStore.
+    """
+    if request.node.get_closest_marker("integration"):
+        return
+    import app.cache.vector_store as vector_store
+    monkeypatch.setattr(vector_store, "PgVectorStore", lambda *args, **kwargs: vector_store.MemoryStore())

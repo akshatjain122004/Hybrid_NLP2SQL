@@ -2,7 +2,7 @@
 Offline LLM-bypass evaluation (spec R6). Runs the probe set through cache -> router with a
 fake LLM and reports how many answerable questions never needed the LLM.
 No network: the LLM is RecordingLLM, the cache is whatever client the caller passes
-(tests and scripts/eval_bypass.py use an in-memory Qdrant warmed from the seeds).
+(tests and scripts/eval_bypass.py use an in-memory cache store warmed from the seeds).
 """
 import json
 import re

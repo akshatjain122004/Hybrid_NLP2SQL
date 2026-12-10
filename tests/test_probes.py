@@ -1,5 +1,5 @@
 """
-End-to-end probes from the spec (R4 table + R6), against the real app: Neon, Qdrant Cloud and,
+End-to-end probes from the spec (R4 table + R6), against the real app: Neon (pgvector cache) and,
 only if a question reaches it, OpenAI. Run: python -m pytest -m integration -v
 """
 import re

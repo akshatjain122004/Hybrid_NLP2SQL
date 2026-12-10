@@ -14,8 +14,9 @@ def eval_router():
 
 @pytest.fixture(scope="module")
 def seeded_cache():
-    from app.cache.cache_warmer import get_qdrant_client, warm_cache
-    client = get_qdrant_client(":memory:")
+    from app.cache.cache_warmer import warm_cache
+    from app.cache.vector_store import get_cache_store
+    client = get_cache_store(":memory:")
     warm_cache(client=client)
     yield client
     client.close()

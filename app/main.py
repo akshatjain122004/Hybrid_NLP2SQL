@@ -19,7 +19,8 @@ from app.db.executor import get_engine, get_readonly_engine, execute_query
 from app.db.result_formatter import format_result
 from app.feedback.query_logger import ensure_log_table, log_query, query_logs
 from app.feedback.miss_tracker import ensure_review_table, flag_for_review
-from app.cache.cache_warmer import warm_cache, get_qdrant_client
+from app.cache.cache_warmer import warm_cache
+from app.cache.vector_store import get_cache_store
 from app.cache.semantic_cache import check_cache, add_to_cache
 from app.config import Settings, get_settings
 
@@ -41,15 +42,15 @@ def should_cache_llm_answer(execution: dict) -> bool:
 
 
 class QueryService:
-    def __init__(self, router, qdrant_client, db_engine, readonly_engine):
+    def __init__(self, router, cache_store, db_engine, readonly_engine):
         self.router = router
-        self.qdrant_client = qdrant_client
+        self.cache_store = cache_store
         self.db_engine = db_engine              # owner role: query_logs / review_queue only
         self.readonly_engine = readonly_engine  # user-driven SQL runs here
 
     def process(self, raw_query: str) -> dict:
         t0 = time.perf_counter()
-        cache_result = check_cache(raw_query, client=self.qdrant_client)
+        cache_result = check_cache(raw_query, client=self.cache_store)
         logger.info(f"[cache_check] {(time.perf_counter()-t0)*1000:.1f}ms hit={cache_result['hit']} score={cache_result['score']:.3f}")
 
         intent_for_review, tokens = "cached", None
@@ -86,7 +87,7 @@ class QueryService:
 
 def _build_query_service_sync() -> QueryService:
     """
-    All the heavy work -- spaCy, fastembed, Qdrant cache warming, DB
+    All the heavy work -- spaCy, fastembed, cache warming, DB
     connection -- lives here, deliberately NOT awaited in lifespan. Lifespan starts it as a
     background task once the port is bound (and the first /query awaits the same task), so
     uvicorn passes Render's health check immediately regardless of how long this takes.
@@ -96,9 +97,9 @@ def _build_query_service_sync() -> QueryService:
     logger.info(f"[lazy-init] router built in {(time.perf_counter()-t)*1000:.0f}ms")
 
     t = time.perf_counter()
-    qdrant_client = get_qdrant_client()
+    cache_store = get_cache_store()
     try:
-        count = warm_cache(client=qdrant_client)
+        count = warm_cache(client=cache_store)
         logger.info(f"[lazy-init] cache ready ({count} new seeds upserted) in {(time.perf_counter()-t)*1000:.0f}ms")
     except Exception as e:
         logger.warning(f"[lazy-init] cache warm failed (non-fatal): {e}")
@@ -109,7 +110,7 @@ def _build_query_service_sync() -> QueryService:
     ensure_review_table(db_engine)
     logger.info(f"[lazy-init] DB engine + tables ready in {(time.perf_counter()-t)*1000:.0f}ms")
 
-    return QueryService(router, qdrant_client, db_engine, readonly_engine=get_readonly_engine())
+    return QueryService(router, cache_store, db_engine, readonly_engine=get_readonly_engine())
 
 
 async def get_query_service(app: FastAPI) -> QueryService:
@@ -210,7 +211,7 @@ async def query_endpoint(request: Request, body: QueryRequest):
         await asyncio.to_thread(_flag_for_review_safely, db_engine, nl_query=raw_query, sql_query=result["sql"],
                                 intent=result["intent_for_review"], confidence=result["confidence"] or 0.0)
         if should_cache_llm_answer(execution):
-            add_to_cache(raw_query, result["sql"], client=service.qdrant_client)
+            add_to_cache(raw_query, result["sql"], client=service.cache_store)
 
     total_elapsed = round((time.perf_counter() - start) * 1000, 2)
     logger.info(f"Query complete in {total_elapsed}ms source={result['source']} rows={execution['row_count']}")
@@ -258,16 +259,11 @@ def _check_db() -> str:
         return f"error: {e}"
 
 
-def _check_qdrant(service: Optional[QueryService]) -> str:
-    # embedded Qdrant allows one client per folder: reuse the service's client when it exists
-    own = service is None or service.qdrant_client is None
+def _check_cache(service: Optional[QueryService]) -> str:
     try:
-        client = get_qdrant_client() if own else service.qdrant_client
-        try:
-            client.get_collections()
-        finally:
-            if own:
-                client.close()
+        store = service.cache_store if service is not None and service.cache_store is not None \
+            else get_cache_store()
+        store.ping()
         return "ok"
     except Exception as e:
         return f"error: {e}"
@@ -277,9 +273,9 @@ def _check_qdrant(service: Optional[QueryService]) -> str:
 async def ready(request: Request):
     """Real dependency check. Never triggers lazy init. 503 only when the DB is down."""
     service = request.app.state.query_service
-    db, qdrant = await asyncio.gather(asyncio.to_thread(_check_db),
-                                      asyncio.to_thread(_check_qdrant, service))
-    return JSONResponse({"db": db, "qdrant": qdrant}, status_code=200 if db == "ok" else 503)
+    db, cache = await asyncio.gather(asyncio.to_thread(_check_db),
+                                     asyncio.to_thread(_check_cache, service))
+    return JSONResponse({"db": db, "cache": cache}, status_code=200 if db == "ok" else 503)
 
 
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
@@ -296,9 +292,6 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         yield
         if warm_up is not None and not warm_up.done():
             warm_up.cancel()
-        service = app.state.query_service
-        if service is not None and getattr(service, "qdrant_client", None) is not None:
-            service.qdrant_client.close()  # releases the embedded-mode folder lock
 
     app = FastAPI(title="Hybrid NL2SQL API", lifespan=lifespan)
     if settings.cors_origins:

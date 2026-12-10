@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      # offline: pytest.ini excludes @pytest.mark.integration (Neon / Qdrant Cloud / OpenAI).
+      # offline: pytest.ini excludes @pytest.mark.integration (Neon / OpenAI).
       # Includes test_bypass_target, so a change that sends more probe questions to the LLM fails CI.
       - name: Unit tests
         run: python -m pytest -q

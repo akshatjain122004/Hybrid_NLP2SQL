@@ -7,7 +7,8 @@ import argparse
 import json
 import logging
 
-from app.cache.cache_warmer import get_qdrant_client, warm_cache
+from app.cache.cache_warmer import warm_cache
+from app.cache.vector_store import get_cache_store
 from app.eval.bypass import PROBE_PATH, RecordingLLM, load_probes, run_eval
 from app.router.langgraph_router import build_router
 
@@ -24,7 +25,7 @@ def main() -> int:
     router = build_router(llm_client=llm)
     cache = None
     if not args.no_cache:
-        cache = get_qdrant_client(":memory:")  # seeds only, reproducible, never locks .qdrant_data
+        cache = get_cache_store(":memory:")  # seeds only, reproducible, never touches the DB cache
         warm_cache(client=cache)
 
     report = run_eval(load_probes(), router, cache)

@@ -3,6 +3,8 @@
 # scikit-learn must match the version that pickled models/*.pkl
 scikit-learn==1.9.0
 joblib==1.5.3
+# one-off Qdrant -> pgvector migration (scripts/migrate_qdrant_to_pgvector.py)
+qdrant-client==1.20.0
 pytest==9.1.1
 httpx==0.28.1
 ipykernel

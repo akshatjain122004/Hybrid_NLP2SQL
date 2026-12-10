@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.pool import StaticPool
 
+from app.cache.vector_store import MemoryStore
 from app.config import Settings
 from app.feedback.miss_tracker import ensure_review_table
 from app.feedback.query_logger import ensure_log_table
@@ -33,7 +34,7 @@ class FakeService:
     def __init__(self, result, db_engine=None):
         self.result = result
         self.db_engine = db_engine or sqlite_engine()
-        self.qdrant_client = None
+        self.cache_store = MemoryStore()
 
     def process(self, raw_query):
         return self.result
@@ -116,33 +117,32 @@ def test_health_does_not_init(client_with):
 def test_ready_reports_db_failure_as_503(monkeypatch, client_with):
     import app.main as main
 
-    class OkQdrant:
-        def get_collections(self):
-            return []
-
-        def close(self):
-            pass
+    class OkStore:
+        def ping(self):
+            return None
 
     monkeypatch.setattr(main, "get_engine", lambda: BrokenEngine())
-    monkeypatch.setattr(main, "get_qdrant_client", lambda: OkQdrant())
+    monkeypatch.setattr(main, "get_cache_store", lambda: OkStore())
     response = client_with(compiled_result()).get("/ready")
     assert response.status_code == 503
     assert response.json()["db"].startswith("error")
-    assert response.json()["qdrant"] == "ok"
+    assert response.json()["cache"] == "ok"
 
 
-def test_ready_ok_when_qdrant_down(monkeypatch, client_with):
+def test_ready_ok_when_cache_down(monkeypatch, client_with):
     import app.main as main
 
-    def broken_qdrant():
-        raise ConnectionError("qdrant down")
+    class BrokenStore:
+        def ping(self):
+            raise ConnectionError("cache down")
 
     monkeypatch.setattr(main, "get_engine", lambda: sqlite_engine())
-    monkeypatch.setattr(main, "get_qdrant_client", broken_qdrant)
-    response = client_with(compiled_result()).get("/ready")
+    client = client_with(compiled_result())
+    client.app.state.query_service.cache_store = BrokenStore()
+    response = client.get("/ready")
     assert response.status_code == 200
     assert response.json()["db"] == "ok"
-    assert response.json()["qdrant"].startswith("error")
+    assert response.json()["cache"].startswith("error")
 
 
 def test_executor_streams_instead_of_buffering_everything():

@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from app.cache.cache_warmer import SEED_PATH, get_qdrant_client, seed_point_id, warm_cache
+from app.cache.cache_warmer import SEED_PATH, seed_point_id, warm_cache
 from app.cache.semantic_cache import add_to_cache, check_cache
+from app.cache.vector_store import get_cache_store
 from app.eval.bypass import PROBE_PATH
 from app.validator.safety_guard import check_safety
 from app.validator.syntax_validator import validate_syntax
@@ -57,9 +58,9 @@ def test_warm_adds_new_seed_after_learning(tmp_path):
     first.write_text(json.dumps(pairs[:2]), encoding="utf-8")
     second.write_text(json.dumps(pairs), encoding="utf-8")
 
-    client = get_qdrant_client(":memory:")
+    client = get_cache_store(":memory:")
     assert warm_cache(client=client, seed_path=first) == 2
-    for i in range(5):  # learned LLM answers push the point count past len(pairs)
+    for i in range(5):  # learned LLM answers push the row count past len(pairs)
         add_to_cache(f"learned question number {i}", "SELECT 1 FROM orders;", client=client)
 
     assert warm_cache(client=client, seed_path=second) == 1  # only the new seed
